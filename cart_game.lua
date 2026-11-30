@@ -13,8 +13,8 @@ local abs, flr, ceil, mid, sgn, max = M.abs, M.flr, M.ceil, M.mid, M.sgn, M.max
 local cos, sin, atan2 = M.cos, M.sin, M.atan2
 local rnd, add, del, deli, all, split, tonum = M.rnd, M.add, M.del, M.deli, M.all, M.split, M.tonum
 
-local cls, camera, color, line, circ, circfill, pset, pal, print_p8, spr, sspr =
-    G.cls, G.camera, G.color, G.line, G.circ, G.circfill, G.pset, G.pal, G.print, G.spr, G.sspr
+local cls, camera, color, line, rect, circ, circfill, pset, pal, print_p8, spr, sspr =
+    G.cls, G.camera, G.color, G.line, G.rect, G.circ, G.circfill, G.pset, G.pal, G.print, G.spr, G.sspr
 local sfx, music, astat = Audio.sfx, Audio.music, Audio.stat
 local btn, btnp = Input.btn, Input.btnp
 local cartdata, dget, dset = Save.cartdata, Save.dget, Save.dset
@@ -1237,10 +1237,11 @@ function Cart.draw()
             local scorep = S.rscore / endline
             local endpoint = -34 + 68 * scorep
             line(-34, y, endpoint, y, 10)
-            circ(endpoint, y, 1)
+            rect(endpoint - 1, y - 1, endpoint + 1, y + 1, 10)
 
             for os in all(S.oldscores) do
-                circ(-34 + 68 * (os / endline), y, 1, 11)
+                local osx = -34 + 68 * (os / endline)
+                rect(osx - 1, y - 1, osx + 1, y + 1, 11)
             end
 
             local col = 6

@@ -161,14 +161,21 @@ local function flush_poly()
             end
 
             if n == 2 then
-                -- Zero-length segment (e.g. vector font '.' / ':' / '!')
-                love.graphics.circle("fill", pts[1], pts[2], lw * 0.55, 16)
+                -- Zero-length segment (e.g. vector font '.' / ':' / '!') as sharp square
+                local r = lw * 0.5
+                love.graphics.rectangle("fill", pts[1] - r, pts[2] - r, r * 2, r * 2)
             else
-                love.graphics.line(pts)
-                -- Round caps on open endpoints (and closing vertex join)
-                local r = lw * 0.48
-                love.graphics.circle("fill", pts[1], pts[2], r, 12)
-                love.graphics.circle("fill", pts[n - 1], pts[n], r, 12)
+                -- Detect closed loop (last vertex coincides with first) so the closing corner
+                -- gets a true sharp miter join via polygon("line", ...)
+                local cdx = pts[n - 1] - pts[1]
+                local cdy = pts[n] - pts[2]
+                if n >= 8 and (cdx * cdx + cdy * cdy) <= 1e-6 then
+                    pts[n] = nil
+                    pts[n - 1] = nil
+                    love.graphics.polygon("line", pts)
+                else
+                    love.graphics.line(pts)
+                end
             end
         end
     end
@@ -543,7 +550,7 @@ function G.beginFrame()
     love.graphics.setCanvas({ canvas, stencil = true })
     love.graphics.setBlendMode("alpha")
     love.graphics.setLineStyle("smooth")
-    love.graphics.setLineJoin("bevel")
+    love.graphics.setLineJoin("miter")
     love.graphics.setLineWidth(get_line_width())
     apply_transform()
     apply_scissor()
@@ -592,7 +599,7 @@ function G.present(overlay_fn, dev_overlay_fn)
         local logical_scale = side / LOGICAL_W
         love.graphics.scale(logical_scale, logical_scale)
         love.graphics.setLineStyle("smooth")
-        love.graphics.setLineJoin("bevel")
+        love.graphics.setLineJoin("miter")
         love.graphics.setLineWidth(max(2.0, logical_scale * 0.4) / logical_scale)
         overlay_fn()
         love.graphics.pop()
@@ -731,7 +738,8 @@ function G.pset(x, y, c)
     if c ~= nil then cur_col = c end
     if not in_frame then return end
     set_draw_color(cur_col)
-    love.graphics.circle("fill", x + 0.5, y + 0.5, get_point_radius(), 10)
+    local r = get_point_radius()
+    love.graphics.rectangle("fill", x + 0.5 - r, y + 0.5 - r, r * 2, r * 2)
 end
 
 -- High-resolution batched vector line()

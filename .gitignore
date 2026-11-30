@@ -1,0 +1,8 @@
+# Exported builds and archives
+dist/
+*.love
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+*.log
