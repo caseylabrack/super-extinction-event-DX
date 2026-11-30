@@ -4,8 +4,9 @@
 -- zero-length dot rendering (for vector punctuation), and full 32-color PICO-8 palette
 -- support (standard 0..15 + secret extended 128..143 via display palette pal(..., 1)).
 
-local bit  = require("bit")
-local Font = require("p8_font")
+local bit        = require("bit")
+local Font       = require("p8_font")
+local GlowConfig = require("glow_config")
 
 local floor = math.floor
 local ceil  = math.ceil
@@ -60,6 +61,18 @@ local canvas_size = 768
 local scale_factor = canvas_size / LOGICAL_W
 local in_frame = false
 
+-- Arcade CRT vector glow / phosphor persistence buffers & shaders
+local persist_a, persist_b = nil, nil
+local persist_idx = 0
+local tight_a, tight_b = nil, nil
+local wide_a, wide_b = nil, nil
+local persist_shader = nil
+local extract_shader = nil
+local blur_shader = nil
+local composite_shader = nil
+local glow_ready = false
+local glow_time = 0
+
 -- Bitmap font atlas for cprint score popups & pause menu
 local font_atlas = nil
 local font_quads = {}
@@ -80,14 +93,16 @@ local poly_col = 6
 local last_line_x, last_line_y = 0, 0
 local has_last_line = false
 
--- Vector lineweight: ~2x heavier than Zaag's light lineweight (~3.2px at 768x768)
+-- Vector lineweight driven live by GlowConfig (~3.1px at 768x768 by default)
 local function get_line_width()
-    local px = max(2.4, min(5.0, scale_factor * 0.54))
+    local w = GlowConfig.values.line_weight or 0.54
+    local px = max(1.2, min(10.0, scale_factor * w))
     return px / scale_factor
 end
 
 local function get_point_radius()
-    local px = max(1.6, min(3.4, scale_factor * 0.34))
+    local w = GlowConfig.values.line_weight or 0.54
+    local px = max(1.0, min(6.4, scale_factor * w * 0.63))
     return px / scale_factor
 end
 
@@ -180,18 +195,266 @@ local function apply_scissor()
     end
 end
 
+local function new_hdr_canvas(w, h)
+    local ok, c = pcall(love.graphics.newCanvas, w, h, { format = "rgba16f" })
+    if not ok or not c then
+        c = love.graphics.newCanvas(w, h)
+    end
+    c:setFilter("linear", "linear")
+    c:setWrap("clamp", "clamp")
+    return c
+end
+
+local function clear_canvas_black(c)
+    if not c then return end
+    love.graphics.push("all")
+    love.graphics.setCanvas(c)
+    love.graphics.clear(0, 0, 0, 1)
+    love.graphics.setCanvas()
+    love.graphics.pop()
+end
+
+local function build_glow_shaders()
+    if glow_ready then return end
+
+    local ok1, sh1 = pcall(love.graphics.newShader, [[
+        extern Image prev_tex;
+        extern number decay;
+        vec4 effect(vec4 color, Image tex, vec2 tc, vec2 sc) {
+            vec3 cur = Texel(tex, tc).rgb;
+            vec3 prev = Texel(prev_tex, tc).rgb * decay;
+            prev = max(prev - vec3(0.004), vec3(0.0));
+            return vec4(max(cur, prev), 1.0);
+        }
+    ]])
+
+    local ok2, sh2 = pcall(love.graphics.newShader, [[
+        extern number threshold;
+        vec4 effect(vec4 color, Image tex, vec2 tc, vec2 sc) {
+            vec3 c = Texel(tex, tc).rgb;
+            float luma = max(c.r, max(c.g, c.b));
+            float knee = 0.16;
+            float soft = clamp((luma - threshold + knee) / (2.0 * knee), 0.0, 1.0);
+            float contrib = max(luma - threshold, 0.0) + soft * soft * knee * 0.5;
+            float s = (luma > 0.0001) ? (contrib / luma) : 0.0;
+            return vec4(c * s, 1.0);
+        }
+    ]])
+
+    local ok3, sh3 = pcall(love.graphics.newShader, [[
+        extern vec2 dir;
+        vec4 effect(vec4 color, Image tex, vec2 tc, vec2 sc) {
+            vec3 sum = Texel(tex, tc).rgb * 0.19648255;
+            vec2 d1 = dir * 1.4117647;
+            vec2 d2 = dir * 3.2941176;
+            vec2 d3 = dir * 5.1764706;
+            sum += (Texel(tex, tc + d1).rgb + Texel(tex, tc - d1).rgb) * 0.29690696;
+            sum += (Texel(tex, tc + d2).rgb + Texel(tex, tc - d2).rgb) * 0.09447039;
+            sum += (Texel(tex, tc + d3).rgb + Texel(tex, tc - d3).rgb) * 0.01038136;
+            return vec4(sum, 1.0);
+        }
+    ]])
+
+    local ok4, sh4 = pcall(love.graphics.newShader, [[
+        extern Image tight_tex;
+        extern Image wide_tex;
+        extern number core_boost;
+        extern number core_white_mix;
+        extern number tight_intensity;
+        extern number wide_intensity;
+        extern number bg_glow;
+        extern number vignette;
+        extern number flicker_mul;
+
+        vec4 effect(vec4 color, Image tex, vec2 tc, vec2 sc) {
+            vec3 raw = Texel(tex, tc).rgb;
+            vec3 tight = Texel(tight_tex, tc).rgb;
+            vec3 wide = Texel(wide_tex, tc).rgb;
+
+            // Hot CRT beam core: bright saturated lines get a luminous white-hot center
+            float peak = max(raw.r, max(raw.g, raw.b));
+            float hot = smoothstep(0.18, 0.95, peak) * core_white_mix;
+            vec3 core = mix(raw, vec3(peak), hot) * core_boost;
+
+            // Dual-scale phosphor halo + CRT glass halation + subtle ambient tube scatter
+            vec3 glow = tight * tight_intensity + wide * wide_intensity;
+            vec3 ambient = wide * bg_glow;
+
+            vec3 col = (core + glow + ambient) * flicker_mul;
+
+            // Gentle filmic roll-off keeps overlapping phosphor glows radiant without flat clipping
+            col = col / (vec3(1.0) + col * 0.22);
+
+            // Subtle radial CRT tube edge vignette
+            vec2 uv = tc * 2.0 - vec2(1.0);
+            float r2 = dot(uv, uv);
+            float vig = 1.0 - vignette * smoothstep(0.35, 1.45, r2);
+            col *= clamp(vig, 0.15, 1.0);
+
+            return vec4(clamp(col, 0.0, 1.0), 1.0);
+        }
+    ]])
+
+    if ok1 and ok2 and ok3 and ok4 then
+        persist_shader = sh1
+        extract_shader = sh2
+        blur_shader = sh3
+        composite_shader = sh4
+        glow_ready = true
+    end
+end
+
 local function build_canvas(size)
     size = max(384, min(2048, floor(size)))
     if canvas and canvas_size == size then return end
     if canvas then canvas:release() end
+    if persist_a then persist_a:release() end
+    if persist_b then persist_b:release() end
+    if tight_a then tight_a:release() end
+    if tight_b then tight_b:release() end
+    if wide_a then wide_a:release() end
+    if wide_b then wide_b:release() end
+
     local ok, c = pcall(love.graphics.newCanvas, size, size, { msaa = 4 })
     if not ok or not c then
         c = love.graphics.newCanvas(size, size)
     end
     c:setFilter("linear", "linear")
+    c:setWrap("clamp", "clamp")
     canvas = c
     canvas_size = size
     scale_factor = canvas_size / LOGICAL_W
+
+    local half = max(128, floor(size / 2))
+    local quarter = max(64, floor(size / 4))
+    persist_a = new_hdr_canvas(size, size)
+    persist_b = new_hdr_canvas(size, size)
+    tight_a = new_hdr_canvas(half, half)
+    tight_b = new_hdr_canvas(half, half)
+    wide_a = new_hdr_canvas(quarter, quarter)
+    wide_b = new_hdr_canvas(quarter, quarter)
+    persist_idx = 0
+    clear_canvas_black(persist_a)
+    clear_canvas_black(persist_b)
+    clear_canvas_black(tight_a)
+    clear_canvas_black(wide_a)
+end
+
+local function update_persistence()
+    if not glow_ready or not persist_a or not persist_b or not canvas then return end
+    local cfg = GlowConfig.values
+    local prev = (persist_idx == 0) and persist_a or persist_b
+    local dst  = (persist_idx == 0) and persist_b or persist_a
+    local decay = (cfg.enabled and (cfg.persistence or 0) > 0.001) and cfg.persistence or 0.0
+
+    love.graphics.push("all")
+    love.graphics.origin()
+    love.graphics.setScissor()
+    love.graphics.setBlendMode("replace", "premultiplied")
+    love.graphics.setColor(1, 1, 1, 1)
+    love.graphics.setCanvas(dst)
+    if decay > 0 then
+        love.graphics.setShader(persist_shader)
+        persist_shader:send("prev_tex", prev)
+        persist_shader:send("decay", decay)
+        love.graphics.draw(canvas, 0, 0)
+        love.graphics.setShader()
+    else
+        love.graphics.draw(canvas, 0, 0)
+    end
+    love.graphics.setCanvas()
+    love.graphics.pop()
+
+    persist_idx = 1 - persist_idx
+end
+
+local function get_active_persist()
+    return (persist_idx == 0) and persist_a or persist_b
+end
+
+local function run_bloom_passes(src)
+    local cfg = GlowConfig.values
+    local res_scale = canvas_size / 768.0
+    local half = tight_a:getWidth()
+    local quarter = wide_a:getWidth()
+
+    love.graphics.push("all")
+    love.graphics.origin()
+    love.graphics.setScissor()
+    love.graphics.setBlendMode("replace", "premultiplied")
+    love.graphics.setColor(1, 1, 1, 1)
+
+    -- 1. Extract bright phosphor energy into half-res tight buffer
+    love.graphics.setCanvas(tight_a)
+    love.graphics.setShader(extract_shader)
+    extract_shader:send("threshold", cfg.threshold or 0.0)
+    love.graphics.draw(src, 0, 0, 0, half / canvas_size, half / canvas_size)
+
+    -- 2. Tight separable Gaussian blur (inner halo)
+    local tr = max(0.25, (cfg.tight_radius or 2.75) * res_scale * 0.35)
+    love.graphics.setShader(blur_shader)
+    blur_shader:send("dir", { tr / half, 0 })
+    love.graphics.setCanvas(tight_b)
+    love.graphics.draw(tight_a, 0, 0)
+
+    blur_shader:send("dir", { 0, tr / half })
+    love.graphics.setCanvas(tight_a)
+    love.graphics.draw(tight_b, 0, 0)
+
+    -- 3. Downsample pre-filtered tight buffer into quarter-res wide buffer
+    love.graphics.setShader()
+    love.graphics.setCanvas(wide_a)
+    love.graphics.draw(tight_a, 0, 0, 0, quarter / half, quarter / half)
+
+    -- 4. Two-pass wide separable Gaussian blur (soft CRT glass halation)
+    local wr = max(0.5, (cfg.wide_radius or 8.5) * res_scale * 0.22)
+    love.graphics.setShader(blur_shader)
+    for pass = 1, 2 do
+        local mult = (pass == 1) and 0.75 or 1.25
+        blur_shader:send("dir", { (wr * mult) / quarter, 0 })
+        love.graphics.setCanvas(wide_b)
+        love.graphics.draw(wide_a, 0, 0)
+
+        blur_shader:send("dir", { 0, (wr * mult) / quarter })
+        love.graphics.setCanvas(wide_a)
+        love.graphics.draw(wide_b, 0, 0)
+    end
+
+    love.graphics.setShader()
+    love.graphics.setCanvas()
+    love.graphics.pop()
+end
+
+local function draw_composited(ox, oy, draw_scale)
+    local cfg = GlowConfig.values
+    if glow_ready and cfg.enabled then
+        local src = get_active_persist() or canvas
+        run_bloom_passes(src)
+
+        local flk = cfg.flicker or 0.0
+        local flicker_mul = 1.0
+        if flk > 0.0001 then
+            local wave = math.sin(glow_time * 47.0) * 0.55 + math.sin(glow_time * 113.0) * 0.45
+            flicker_mul = 1.0 + wave * flk
+        end
+
+        love.graphics.setColor(1, 1, 1, 1)
+        love.graphics.setShader(composite_shader)
+        composite_shader:send("tight_tex", tight_a)
+        composite_shader:send("wide_tex", wide_a)
+        composite_shader:send("core_boost", cfg.core_boost or 1.25)
+        composite_shader:send("core_white_mix", cfg.core_white_mix or 0.28)
+        composite_shader:send("tight_intensity", cfg.tight_intensity or 0.85)
+        composite_shader:send("wide_intensity", cfg.wide_intensity or 0.65)
+        composite_shader:send("bg_glow", cfg.bg_glow or 0.06)
+        composite_shader:send("vignette", cfg.vignette or 0.22)
+        composite_shader:send("flicker_mul", flicker_mul)
+        love.graphics.draw(src, ox, oy, 0, draw_scale, draw_scale)
+        love.graphics.setShader()
+    else
+        love.graphics.setColor(1, 1, 1, 1)
+        love.graphics.draw(canvas, ox, oy, 0, draw_scale, draw_scale)
+    end
 end
 
 local function build_font_atlas()
@@ -219,12 +482,20 @@ end
 
 function G.init()
     local ww, wh = love.graphics.getDimensions()
+    build_glow_shaders()
     build_canvas(min(ww, wh))
     build_font_atlas()
     G.resetState()
     G.beginFrame()
     G.cls(0)
     G.endFrame()
+end
+
+function G.clearPersistence()
+    clear_canvas_black(persist_a)
+    clear_canvas_black(persist_b)
+    clear_canvas_black(tight_a)
+    clear_canvas_black(wide_a)
 end
 
 function G.resetState()
@@ -237,6 +508,7 @@ function G.resetState()
     poly_count = 0
     has_last_line = false
     cur_cursor_x, cur_cursor_y = 0, 0
+    G.clearPersistence()
 end
 
 function G.resize(w, h)
@@ -248,6 +520,18 @@ end
 
 function G.getCanvas()
     return canvas
+end
+
+function G.getViewport()
+    local ww, wh = love.graphics.getDimensions()
+    local side = min(ww, wh)
+    local ox = floor((ww - side) * 0.5)
+    local oy = floor((wh - side) * 0.5)
+    return ox, oy, side, canvas_size
+end
+
+function G.stepGlowTime(dt)
+    glow_time = glow_time + (dt or (1 / 60))
 end
 
 function G.beginFrame()
@@ -272,9 +556,26 @@ function G.endFrame()
     love.graphics.setCanvas()
     love.graphics.pop()
     in_frame = false
+    update_persistence()
 end
 
-function G.present(overlay_fn)
+-- Render the full CRT post-processed output into a target non-MSAA canvas (for screenshots/testing)
+function G.renderPostProcessedToCanvas(dst_canvas)
+    if not canvas or not dst_canvas then return end
+    local dw, dh = dst_canvas:getDimensions()
+    local scale = min(dw, dh) / canvas_size
+    love.graphics.push("all")
+    love.graphics.origin()
+    love.graphics.setScissor()
+    love.graphics.setCanvas(dst_canvas)
+    love.graphics.clear(0, 0, 0, 1)
+    love.graphics.setBlendMode("alpha")
+    draw_composited(0, 0, scale)
+    love.graphics.setCanvas()
+    love.graphics.pop()
+end
+
+function G.present(overlay_fn, dev_overlay_fn)
     if not canvas then return end
     local ww, wh = love.graphics.getDimensions()
     local side = min(ww, wh)
@@ -283,8 +584,7 @@ function G.present(overlay_fn)
     local draw_scale = side / canvas_size
 
     love.graphics.clear(0, 0, 0, 1)
-    love.graphics.setColor(1, 1, 1, 1)
-    love.graphics.draw(canvas, ox, oy, 0, draw_scale, draw_scale)
+    draw_composited(ox, oy, draw_scale)
 
     if overlay_fn then
         love.graphics.push("all")
@@ -295,6 +595,15 @@ function G.present(overlay_fn)
         love.graphics.setLineJoin("bevel")
         love.graphics.setLineWidth(max(2.0, logical_scale * 0.4) / logical_scale)
         overlay_fn()
+        love.graphics.pop()
+    end
+
+    if dev_overlay_fn then
+        love.graphics.push("all")
+        love.graphics.origin()
+        love.graphics.setScissor()
+        love.graphics.setBlendMode("alpha")
+        dev_overlay_fn(ww, wh)
         love.graphics.pop()
     end
 end

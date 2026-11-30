@@ -1,7 +1,9 @@
 -- LÖVE2D multicart host for Super Extinction Event
-local Gfx   = require("p8_gfx")
-local Audio = require("p8_audio")
-local Input = require("p8_input")
+local Gfx        = require("p8_gfx")
+local Audio      = require("p8_audio")
+local Input      = require("p8_input")
+local GlowConfig = require("glow_config")
+local GlowUI     = require("glow_dev_ui")
 
 local CARTS = {
     ["main"]                   = require("cart_main"),
@@ -87,6 +89,16 @@ local function set_paused(p)
     end
 end
 
+local function on_glow_change(changed_key)
+    if (changed_key == "persistence" or changed_key == "preset" or changed_key == "enabled")
+        and (not GlowConfig.values.enabled or (GlowConfig.values.persistence or 0) <= 0.001) then
+        Gfx.clearPersistence()
+    end
+    if changed_key == "line_weight" or changed_key == "preset" then
+        render_game_frame()
+    end
+end
+
 local function build_menu_entries()
     local entries = {}
     entries[#entries + 1] = {
@@ -113,6 +125,13 @@ local function build_menu_entries()
         label = Audio.isMuted() and "sound: off" or "sound: on",
         action = function()
             Audio.toggleMute()
+        end,
+    }
+    entries[#entries + 1] = {
+        label = "vector glow ui",
+        action = function()
+            set_paused(false)
+            GlowUI.setOpen(true)
         end,
     }
     entries[#entries + 1] = {
@@ -146,6 +165,7 @@ end
 
 function love.load()
     love.graphics.setDefaultFilter("nearest", "nearest")
+    love.keyboard.setKeyRepeat(true)
     Gfx.init()
     Audio.init()
     load_cart("main", "")
@@ -156,24 +176,55 @@ function love.resize(w, h)
     render_game_frame()
 end
 
-function love.keypressed(key)
-    -- Global shortcuts
-    if key == "f11" or (key == "return" and (love.keyboard.isDown("lalt") or love.keyboard.isDown("ralt"))) then
-        love.window.setFullscreen(not love.window.getFullscreen())
-        return
+function love.keypressed(key, scancode, isrepeat)
+    -- Global shortcuts (non-repeating toggles)
+    if not isrepeat then
+        if key == "f1" or key == "`" then
+            local now_open = GlowUI.toggle()
+            if not now_open then Input.clear() end
+            return
+        end
+        if key == "f2" then
+            GlowConfig.values.enabled = not GlowConfig.values.enabled
+            on_glow_change("enabled")
+            GlowUI.showToast(GlowConfig.values.enabled and "vector glow: on" or "vector glow: off")
+            return
+        end
+        if key == "f3" then
+            local name = GlowConfig.nextPreset()
+            on_glow_change("preset")
+            GlowUI.showToast("preset: " .. name)
+            return
+        end
+        if key == "f11" or (key == "return" and (love.keyboard.isDown("lalt") or love.keyboard.isDown("ralt"))) then
+            love.window.setFullscreen(not love.window.getFullscreen())
+            return
+        end
+        if key == "m" and (love.keyboard.isDown("lctrl") or love.keyboard.isDown("rctrl")) then
+            Audio.toggleMute()
+            return
+        end
+        if key == "r" and (love.keyboard.isDown("lctrl") or love.keyboard.isDown("rctrl")) then
+            set_paused(false)
+            load_cart(active_cart_name, current_param)
+            return
+        end
     end
-    if key == "m" and (love.keyboard.isDown("lctrl") or love.keyboard.isDown("rctrl")) then
-        Audio.toggleMute()
-        return
-    end
-    if key == "r" and (love.keyboard.isDown("lctrl") or love.keyboard.isDown("rctrl")) then
-        set_paused(false)
-        load_cart(active_cart_name, current_param)
-        return
+
+    -- Dev overlay takes priority over game/pause navigation when open
+    if GlowUI.isOpen() then
+        if key == "escape" and not isrepeat then
+            GlowUI.setOpen(false)
+            Input.clear()
+            return
+        end
+        if GlowUI.keypressed(key, on_glow_change) then
+            return
+        end
     end
 
     -- Pause menu toggle (Esc, P, or Enter like PICO-8)
-    if key == "escape" or key == "p" or (not paused and key == "return") then
+    if not isrepeat and (key == "escape" or key == "p" or (not paused and key == "return")) then
         set_paused(not paused)
         return
     end
@@ -186,12 +237,24 @@ function love.keypressed(key)
         elseif key == "down" or key == "s" then
             menu_idx = menu_idx + 1
             if menu_idx > #entries then menu_idx = 1 end
-        elseif key == "return" or key == "space" or key == "z" or key == "x" or key == "c" or key == "v" or key == "left" or key == "right" then
+        elseif not isrepeat and (key == "return" or key == "space" or key == "z" or key == "x" or key == "c" or key == "v" or key == "left" or key == "right") then
             if entries[menu_idx] and entries[menu_idx].action then
                 entries[menu_idx].action()
             end
         end
     end
+end
+
+function love.mousepressed(x, y, button)
+    GlowUI.mousepressed(x, y, button, on_glow_change)
+end
+
+function love.mousemoved(x, y)
+    GlowUI.mousemoved(x, y, on_glow_change)
+end
+
+function love.mousereleased(_, _, button)
+    GlowUI.mousereleased(button)
 end
 
 function love.gamepadpressed(_, button)
@@ -218,6 +281,9 @@ end
 function love.update(dt)
     if dt > 0.1 then dt = 0.1 end
 
+    Gfx.stepGlowTime(dt)
+    GlowUI.update(dt)
+
     if paused then
         return
     end
@@ -227,7 +293,11 @@ function love.update(dt)
     accum = accum + dt
     local steps = 0
     while accum >= FIXED_DT and steps < 4 do
-        Input.update()
+        if not GlowUI.isOpen() then
+            Input.update()
+        else
+            Input.clear()
+        end
         if active_cart then
             active_cart.update()
         end
@@ -238,5 +308,11 @@ function love.update(dt)
 end
 
 function love.draw()
-    Gfx.present(paused and draw_pause_overlay or nil)
+    local dev_fn = nil
+    if GlowUI.isOpen() then
+        dev_fn = GlowUI.draw
+    elseif GlowUI.hasToast() then
+        dev_fn = GlowUI.drawToastOnly
+    end
+    Gfx.present(paused and draw_pause_overlay or nil, dev_fn)
 end
