@@ -4,7 +4,6 @@ local G = require("p8_gfx")
 local Audio = require("p8_audio")
 local Input = require("p8_input")
 local Save = require("p8_save")
-local Font = require("p8_font")
 local Sh = require("shared")
 
 local Cart = {}
@@ -13,8 +12,8 @@ local abs, flr, ceil, mid, sgn, max = M.abs, M.flr, M.ceil, M.mid, M.sgn, M.max
 local cos, sin, atan2 = M.cos, M.sin, M.atan2
 local rnd, add, del, deli, all, split, tonum = M.rnd, M.add, M.del, M.deli, M.all, M.split, M.tonum
 
-local cls, camera, color, line, rect, circ, circfill, pset, pal, print_p8, spr, sspr =
-    G.cls, G.camera, G.color, G.line, G.rect, G.circ, G.circfill, G.pset, G.pal, G.print, G.spr, G.sspr
+local cls, camera, color, line, rect, circ, circfill, pset, pal, spr, sspr =
+    G.cls, G.camera, G.color, G.line, G.rect, G.circ, G.circfill, G.pset, G.pal, G.spr, G.sspr
 local sfx, music, astat = Audio.sfx, Audio.music, Audio.stat
 local btn, btnp = Input.btn, Input.btnp
 local cartdata, dget, dset = Save.cartdata, Save.dget, Save.dset
@@ -268,7 +267,6 @@ local function playerdied(id)
 end
 
 local function reinit()
-    S.log = ""
     S.t = 0
     S.g_t = 0
     S.bo_t = 999
@@ -414,7 +412,7 @@ function Cart.init(host_api)
     S.oldscores = {}
 
     cartdata("caseylabrack_superdino")
-    host.menuitem(1, Font.G_HOME .. " back to menu", function()
+    host.menuitem(1, "back to menu", function()
         host.load("main", "menu")
     end)
 
@@ -1289,7 +1287,6 @@ function Cart.draw()
     end
 
     camera()
-    print_p8(S.log, 0, 113, 7)
     color(7)
     pal(EXT_PAL, 1)
 end

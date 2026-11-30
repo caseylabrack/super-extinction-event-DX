@@ -3,7 +3,6 @@
 local M = require("p8_math")
 local G = require("p8_gfx")
 local Input = require("p8_input")
-local Font = require("p8_font")
 
 local Shared = {}
 
@@ -19,8 +18,7 @@ Shared.diamgoals = { 50, 10, 15, 50 }
 -- =========================================================================
 -- Vector stroke font (from font-util.p8 tab 2)
 -- =========================================================================
--- Note: PICO-8's single-byte ❎ glyph is represented as Font.G_X ("\151")
-local fontdata = "~04286488|" .. Font.G_X .. "008cp0c80|&804c88044084|'266a|(8044488c|)2064682c|*004c80088800|+1676p4943|,2042|-2666| |!4c46p4040|\"2a26p6a66|#0484626a88082a22|$62266ap4c40|%008cp2a28p6462|60c00808507|70c8c8640|800808c0c00p0686|9808c0c0785|:4848p4040|;4947p4512|<60266c|=1474p1878|.4040|/008c|000808c0c008c|1404c3a|20c8c87050080|30c8c8000p0686|40c0686p8c80|5008086070c8c|>20662c|?084c8844p4140|@844004084c884436|[60202c6c|\\0c80|]20606c2c|f000c8cp0666|g648480000c8c|h000cp0484p8c80|i0080p404cp0c8c|j0440808c|k000cp8c0680|l80000c|m000c488c80|^264c66|_0080|`2a66|a000c8c80p0484|b0080850500p0c6c66060c|c80000c8c|d000c4c88844000|e80000c8cp0666|v0c0440848c|w0c2044608c|x008cp0c80|y0c468cp4640|z0c8c0080p2666|{60424a6cp2646|}40626a4cp6686|n000c6c8880|o000c8c8000|p000c8c8404|q000c8c8400p4480|r000c8c8606p2680|s008086060c8c|t0c8cp4c40|u0c0240828c|"
+local fontdata = "~04286488|&804c88044084|'266a|(8044488c|)2064682c|*004c80088800|+1676p4943|,2042|-2666| |!4c46p4040|\"2a26p6a66|#0484626a88082a22|$62266ap4c40|%008cp2a28p6462|60c00808507|70c8c8640|800808c0c00p0686|9808c0c0785|:4848p4040|;4947p4512|<60266c|=1474p1878|.4040|/008c|000808c0c008c|1404c3a|20c8c87050080|30c8c8000p0686|40c0686p8c80|5008086070c8c|>20662c|?084c8844p4140|@844004084c884436|[60202c6c|\\0c80|]20606c2c|f000c8cp0666|g648480000c8c|h000cp0484p8c80|i0080p404cp0c8c|j0440808c|k000cp8c0680|l80000c|m000c488c80|^264c66|_0080|`2a66|a000c8c80p0484|b0080850500p0c6c66060c|c80000c8c|d000c4c88844000|e80000c8cp0666|v0c0440848c|w0c2044608c|x008cp0c80|y0c468cp4640|z0c8c0080p2666|{60424a6cp2646|}40626a4cp6686|n000c6c8880|o000c8c8000|p000c8c8404|q000c8c8400p4480|r000c8c8606p2680|s008086060c8c|t0c8cp4c40|u0c0240828c|"
 
 Shared.fontdata = fontdata
 Shared.wordspacing  = { [1] = 2, [2] = 4, [3] = 7 }
@@ -215,8 +213,17 @@ function Shared.easeinoutcubic(x)
 end
 
 function Shared.cprint(str, x, y, col)
-    str = tostring(str)
-    G.print(str, x - #str * 2, y, col)
+    str = tostring(str or ""):lower()
+    if #str == 0 then return end
+    -- Scale 1 vector glyphs span [yoff + 9, yoff + 12]; y - 8 centers them vertically on y + 2.5
+    local segs = Shared.cvstring(str, x, y - 8, col, 1, false)
+    G.color(segs.clr or 14)
+    for _, seg in ipairs(segs) do
+        G.line()
+        for _, pair in ipairs(seg) do
+            G.line(pair.x, pair.y)
+        end
+    end
 end
 
 function Shared.contains(xs, x)

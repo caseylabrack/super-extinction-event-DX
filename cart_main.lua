@@ -4,7 +4,6 @@ local G = require("p8_gfx")
 local Audio = require("p8_audio")
 local Input = require("p8_input")
 local Save = require("p8_save")
-local Font = require("p8_font")
 local Sh = require("shared")
 
 local Cart = {}
@@ -959,7 +958,7 @@ local function init_intro()
     S.pts[1].frames[1] = translate(RAW_PTEROPTS1, -25, -20)
     S.pts[1].frames[2] = translate(RAW_PTEROPTS2, -25, -20)
 
-    S.pressx_intro = cvstring("press " .. Font.G_X, 0, 48, 8, 1)
+    S.pressx_intro = cvstring("press x", 0, 48, 8, 1)
 
     S.ddz = 32
     S.dst = 128

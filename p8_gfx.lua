@@ -66,6 +66,7 @@ local persist_a, persist_b = nil, nil
 local persist_idx = 0
 local tight_a, tight_b = nil, nil
 local wide_a, wide_b = nil, nil
+local pause_canvas = nil
 local persist_shader = nil
 local extract_shader = nil
 local blur_shader = nil
@@ -321,6 +322,7 @@ local function build_canvas(size)
     if tight_b then tight_b:release() end
     if wide_a then wide_a:release() end
     if wide_b then wide_b:release() end
+    if pause_canvas then pause_canvas:release() end
 
     local ok, c = pcall(love.graphics.newCanvas, size, size, { msaa = 4 })
     if not ok or not c then
@@ -331,6 +333,14 @@ local function build_canvas(size)
     canvas = c
     canvas_size = size
     scale_factor = canvas_size / LOGICAL_W
+
+    local okp, pc = pcall(love.graphics.newCanvas, size, size, { msaa = 4 })
+    if not okp or not pc then
+        pc = love.graphics.newCanvas(size, size)
+    end
+    pc:setFilter("linear", "linear")
+    pc:setWrap("clamp", "clamp")
+    pause_canvas = pc
 
     local half = max(128, floor(size / 2))
     local quarter = max(64, floor(size / 4))
@@ -432,10 +442,35 @@ local function run_bloom_passes(src)
     love.graphics.pop()
 end
 
-local function draw_composited(ox, oy, draw_scale)
+local function compose_overlay_source(base_src, overlay_fn)
+    if not overlay_fn or not pause_canvas then
+        return base_src
+    end
+    love.graphics.push("all")
+    love.graphics.origin()
+    love.graphics.setScissor()
+    love.graphics.setCanvas({ pause_canvas, stencil = true })
+    love.graphics.clear(0, 0, 0, 1)
+    love.graphics.setBlendMode("alpha")
+    love.graphics.setColor(1, 1, 1, 1)
+    love.graphics.draw(base_src, 0, 0)
+
+    love.graphics.scale(scale_factor, scale_factor)
+    love.graphics.setLineStyle("smooth")
+    love.graphics.setLineJoin("miter")
+    love.graphics.setLineWidth(get_line_width())
+    overlay_fn()
+
+    love.graphics.setCanvas()
+    love.graphics.pop()
+    return pause_canvas
+end
+
+local function draw_composited(ox, oy, draw_scale, overlay_fn)
     local cfg = GlowConfig.values
     if glow_ready and cfg.enabled then
-        local src = get_active_persist() or canvas
+        local base_src = get_active_persist() or canvas
+        local src = compose_overlay_source(base_src, overlay_fn)
         run_bloom_passes(src)
 
         local flk = cfg.flicker or 0.0
@@ -459,8 +494,9 @@ local function draw_composited(ox, oy, draw_scale)
         love.graphics.draw(src, ox, oy, 0, draw_scale, draw_scale)
         love.graphics.setShader()
     else
+        local src = compose_overlay_source(canvas, overlay_fn)
         love.graphics.setColor(1, 1, 1, 1)
-        love.graphics.draw(canvas, ox, oy, 0, draw_scale, draw_scale)
+        love.graphics.draw(src, ox, oy, 0, draw_scale, draw_scale)
     end
 end
 
@@ -567,7 +603,7 @@ function G.endFrame()
 end
 
 -- Render the full CRT post-processed output into a target non-MSAA canvas (for screenshots/testing)
-function G.renderPostProcessedToCanvas(dst_canvas)
+function G.renderPostProcessedToCanvas(dst_canvas, overlay_fn)
     if not canvas or not dst_canvas then return end
     local dw, dh = dst_canvas:getDimensions()
     local scale = min(dw, dh) / canvas_size
@@ -577,7 +613,7 @@ function G.renderPostProcessedToCanvas(dst_canvas)
     love.graphics.setCanvas(dst_canvas)
     love.graphics.clear(0, 0, 0, 1)
     love.graphics.setBlendMode("alpha")
-    draw_composited(0, 0, scale)
+    draw_composited(0, 0, scale, overlay_fn)
     love.graphics.setCanvas()
     love.graphics.pop()
 end
@@ -591,19 +627,7 @@ function G.present(overlay_fn, dev_overlay_fn)
     local draw_scale = side / canvas_size
 
     love.graphics.clear(0, 0, 0, 1)
-    draw_composited(ox, oy, draw_scale)
-
-    if overlay_fn then
-        love.graphics.push("all")
-        love.graphics.translate(ox, oy)
-        local logical_scale = side / LOGICAL_W
-        love.graphics.scale(logical_scale, logical_scale)
-        love.graphics.setLineStyle("smooth")
-        love.graphics.setLineJoin("miter")
-        love.graphics.setLineWidth(max(2.0, logical_scale * 0.4) / logical_scale)
-        overlay_fn()
-        love.graphics.pop()
-    end
+    draw_composited(ox, oy, draw_scale, overlay_fn)
 
     if dev_overlay_fn then
         love.graphics.push("all")
@@ -615,37 +639,100 @@ function G.present(overlay_fn, dev_overlay_fn)
     end
 end
 
-function G.drawOverlayMenu(entries, menu_idx)
-    local h = #entries * 8 + 10
-    local w = 98
-    local x0 = floor((128 - w) / 2)
-    local y0 = floor((128 - h) / 2)
-
-    love.graphics.setColor(0, 0, 0, 0.92)
-    love.graphics.rectangle("fill", x0, y0, w, h)
-    local rgb7 = PALETTE_RGB[7]
-    love.graphics.setColor(rgb7[1], rgb7[2], rgb7[3], 1)
-    love.graphics.rectangle("line", x0, y0, w, h)
-
-    for i = 1, #entries do
-        local ey = y0 + 6 + (i - 1) * 8
-        local selected = (i == menu_idx)
-        local prefix = selected and "> " or "  "
-        local rgb = selected and PALETTE_RGB[7] or PALETTE_RGB[6]
-        love.graphics.setColor(rgb[1], rgb[2], rgb[3], 1)
-        local str = prefix .. entries[i].label
-        local cx = x0 + 5
-        for j = 1, #str do
-            local code = str:byte(j)
-            local q = font_quads[code]
-            local glyph = Font.compiled[code]
-            if q and glyph then
-                love.graphics.draw(font_atlas, q, cx, ey)
-                cx = cx + glyph.w
+-- Draw a vector stroke string (from Shared.vstring) directly in the active LOVE transform
+local function draw_vector_text_segs(segs, lw)
+    love.graphics.setLineWidth(lw)
+    for _, seg in ipairs(segs) do
+        local sc = #seg
+        if sc >= 2 then
+            local pts = { seg[1].x + 0.5, seg[1].y + 0.5 }
+            local n = 2
+            local lx, ly = pts[1], pts[2]
+            for k = 2, sc do
+                local px, py = seg[k].x + 0.5, seg[k].y + 0.5
+                local dx, dy = px - lx, py - ly
+                if dx * dx + dy * dy > 1e-6 then
+                    n = n + 1
+                    pts[n] = px
+                    n = n + 1
+                    pts[n] = py
+                    lx, ly = px, py
+                end
+            end
+            if n == 2 then
+                local r = lw * 0.5
+                love.graphics.rectangle("fill", pts[1] - r, pts[2] - r, r * 2, r * 2)
             else
-                cx = cx + 4
+                local cdx = pts[n - 1] - pts[1]
+                local cdy = pts[n] - pts[2]
+                if n >= 8 and (cdx * cdx + cdy * cdy) <= 1e-6 then
+                    pts[n] = nil
+                    pts[n - 1] = nil
+                    love.graphics.polygon("line", pts)
+                else
+                    love.graphics.line(pts)
+                end
             end
         end
+    end
+end
+
+local function measure_vstring_scale1(str)
+    local w = 0
+    for i = 1, #str do
+        if str:sub(i, i) == " " then
+            w = w + 2
+        else
+            w = w + 4
+        end
+    end
+    return max(0, w - 2)
+end
+
+-- Vector arcade pause menu: solid black isolation box + main-title red (136) border & custom vector font
+function G.drawOverlayMenu(entries, menu_idx, vstring_fn)
+    local lw = get_line_width()
+    local title_red = PALETTE_RGB[136]
+
+    local cursor_gap = 6 -- 4px '>' tracking + 2px space so labels align cleanly in one column
+    local max_label_w = 0
+    for i = 1, #entries do
+        local sw = measure_vstring_scale1(tostring(entries[i].label or ""))
+        if sw > max_label_w then max_label_w = sw end
+    end
+
+    local pad_x = 6.5
+    local pad_y = 6.5
+    local row_h = 7.5
+    local glyph_h = 3.0
+
+    local w = max(62, cursor_gap + max_label_w + pad_x * 2)
+    local h = (#entries > 0) and ((#entries - 1) * row_h + glyph_h + pad_y * 2) or (pad_y * 2)
+    local x0 = (LOGICAL_W - w) * 0.5
+    local y0 = (LOGICAL_H - h) * 0.5
+
+    -- Solid opaque black background extending outside the red bounding rectangle
+    -- so the menu stays cleanly isolated from the game artwork
+    local bg_pad = 5.5
+    love.graphics.setColor(0, 0, 0, 1)
+    love.graphics.rectangle("fill", x0 - bg_pad, y0 - bg_pad, w + bg_pad * 2, h + bg_pad * 2)
+
+    -- Red bounding rectangle using the exact same vector lineweight & sharp miter joins
+    love.graphics.setColor(title_red[1], title_red[2], title_red[3], 1)
+    love.graphics.setLineWidth(lw)
+    love.graphics.rectangle("line", x0 + 0.5, y0 + 0.5, w, h)
+
+    -- Menu items rendered with the custom vector stroke font in main-title red
+    local cursor_x = x0 + pad_x
+    local label_x = cursor_x + cursor_gap
+    for i = 1, #entries do
+        local gy = y0 + pad_y + (i - 1) * row_h
+        -- At scale=1, vstring glyphs span [yoff + 9, yoff + 12], so pass gy - 9
+        if i == menu_idx then
+            draw_vector_text_segs(vstring_fn(">", cursor_x, gy - 9, 8, 1, false), lw)
+        end
+        local label = tostring(entries[i].label or "")
+        draw_vector_text_segs(vstring_fn(label, label_x, gy - 9, 8, 1, false), lw)
     end
 end
 

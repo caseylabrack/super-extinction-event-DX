@@ -2,8 +2,10 @@
 local Gfx        = require("p8_gfx")
 local Audio      = require("p8_audio")
 local Input      = require("p8_input")
+local Shared     = require("shared")
 local GlowConfig = require("glow_config")
 local GlowUI     = require("glow_dev_ui")
+local PerfHUD    = require("perf_hud")
 
 local CARTS = {
     ["main"]                   = require("cart_main"),
@@ -27,9 +29,13 @@ local menu_idx = 1
 
 local function render_game_frame()
     if not active_cart then return end
+    local t0 = PerfHUD.isOpen() and love.timer.getTime() or nil
     Gfx.beginFrame()
     active_cart.draw()
     Gfx.endFrame()
+    if t0 then
+        PerfHUD.recordRender(love.timer.getTime() - t0)
+    end
 end
 
 local host_api
@@ -58,6 +64,7 @@ local function load_cart(name, param)
     Audio.loadBank(key)
 
     active_cart.init(host_api)
+    PerfHUD.setContext(active_cart_name, select(4, Gfx.getViewport()))
     render_game_frame()
 end
 
@@ -128,20 +135,13 @@ local function build_menu_entries()
         end,
     }
     entries[#entries + 1] = {
-        label = "vector glow ui",
-        action = function()
-            set_paused(false)
-            GlowUI.setOpen(true)
-        end,
-    }
-    entries[#entries + 1] = {
         label = love.window.getFullscreen() and "windowed" or "fullscreen",
         action = function()
             love.window.setFullscreen(not love.window.getFullscreen())
         end,
     }
     entries[#entries + 1] = {
-        label = "reset cart",
+        label = "reset",
         action = function()
             set_paused(false)
             load_cart(active_cart_name, current_param)
@@ -160,7 +160,7 @@ local function draw_pause_overlay()
     local entries = build_menu_entries()
     if menu_idx > #entries then menu_idx = #entries end
     if menu_idx < 1 then menu_idx = 1 end
-    Gfx.drawOverlayMenu(entries, menu_idx)
+    Gfx.drawOverlayMenu(entries, menu_idx, Shared.vstring)
 end
 
 function love.load()
@@ -173,6 +173,7 @@ end
 
 function love.resize(w, h)
     Gfx.resize(w, h)
+    PerfHUD.setContext(active_cart_name, select(4, Gfx.getViewport()))
     render_game_frame()
 end
 
@@ -194,6 +195,16 @@ function love.keypressed(key, scancode, isrepeat)
             local name = GlowConfig.nextPreset()
             on_glow_change("preset")
             GlowUI.showToast("preset: " .. name)
+            return
+        end
+        if key == "f4" then
+            PerfHUD.toggle()
+            return
+        end
+        if key == "f5" then
+            local next_vsync = (love.window.getVSync() == 0) and 1 or 0
+            love.window.setVSync(next_vsync)
+            GlowUI.showToast(next_vsync ~= 0 and "vsync: on" or "vsync: off (uncapped)")
             return
         end
         if key == "f11" or (key == "return" and (love.keyboard.isDown("lalt") or love.keyboard.isDown("ralt"))) then
@@ -279,6 +290,7 @@ function love.gamepadpressed(_, button)
 end
 
 function love.update(dt)
+    PerfHUD.step(dt)
     if dt > 0.1 then dt = 0.1 end
 
     Gfx.stepGlowTime(dt)
@@ -288,7 +300,11 @@ function love.update(dt)
         return
     end
 
+    local ta = PerfHUD.isOpen() and love.timer.getTime() or nil
     Audio.update(dt)
+    if ta then
+        PerfHUD.recordAudio(love.timer.getTime() - ta)
+    end
 
     accum = accum + dt
     local steps = 0
@@ -299,7 +315,11 @@ function love.update(dt)
             Input.clear()
         end
         if active_cart then
+            local tu = PerfHUD.isOpen() and love.timer.getTime() or nil
             active_cart.update()
+            if tu then
+                PerfHUD.recordUpdate(love.timer.getTime() - tu)
+            end
         end
         render_game_frame()
         accum = accum - FIXED_DT
@@ -308,11 +328,27 @@ function love.update(dt)
 end
 
 function love.draw()
+    local perf_open = PerfHUD.isOpen()
+    local t0 = perf_open and love.timer.getTime() or nil
+    local need_dev = GlowUI.isOpen() or GlowUI.hasToast() or perf_open
     local dev_fn = nil
-    if GlowUI.isOpen() then
-        dev_fn = GlowUI.draw
-    elseif GlowUI.hasToast() then
-        dev_fn = GlowUI.drawToastOnly
+    if need_dev then
+        dev_fn = function(ww, wh)
+            if perf_open then
+                PerfHUD.captureStats()
+                if t0 then
+                    PerfHUD.recordPresent(love.timer.getTime() - t0)
+                end
+            end
+            if GlowUI.isOpen() then
+                GlowUI.draw(ww, wh)
+            elseif GlowUI.hasToast() then
+                GlowUI.drawToastOnly(ww, wh)
+            end
+            if perf_open then
+                PerfHUD.draw(ww, wh, GlowUI.hasToast())
+            end
+        end
     end
     Gfx.present(paused and draw_pause_overlay or nil, dev_fn)
 end
