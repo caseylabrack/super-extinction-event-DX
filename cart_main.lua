@@ -216,9 +216,10 @@ local function doparticles()
             part.a = part.a + (part.dr or 0)
         end
         if part.g then
-            local a = atan2(part.x, part.y)
-            part.dx = part.dx + cos(a + 0.5) * part.g
-            part.dy = part.dy + sin(a + 0.5) * part.g
+            part.dy = part.dy + part.g
+            -- local a = atan2(part.x, part.y)
+            -- part.dx = part.dx + cos(a + 0.5) * part.g
+            -- part.dy = part.dy + sin(a + 0.5) * part.g
         end
         part.x = part.x + part.dx
         part.y = part.y + part.dy
@@ -407,18 +408,27 @@ local function update_menu()
             S.tree.t = S.tree.t + 1 / 60
             S.tree.r = rndr(-0.01, 0.01)
             S.tree.frames = { clamppoints(translate(RAW_TREEPTS, 0, -S.tree.t * 25), S.tree.t) }
-            local lp = {
-                x = S.bronto.x0 + 1 * S.bronto.d,
-                y = S.bronto.y0 - 14,
-                t = 4,
-                c = S.tree.c,
-                type = "point",
-                dx = rndr(-2, 2),
-                dy = rndr(-2, 2),
-                f = 0.8,
-                g = 0.25,
-            }
-            add(S.parts[S.idxs[S.yidx] + 1], lp)
+            if S.t % 8 == 0 then
+                for i = 1, 2 do
+                    local a = rnd()
+                    local m = rnd()
+                    local lp = {
+                        x = S.bronto.x0 + 1 * S.bronto.d,
+                        y = S.bronto.y0 - 14,
+                        t = 12,
+                        c = S.tree.c,
+                        type = "line",
+                        dr = rndr(-0.04, 0.04),
+                        d = rndr(0.7, 1.4),
+                        a = a,
+                        -- dx = cos(a) * m, dy = sin(a) * m,
+                        dx = rndr(-1,1), dy = rndr(-1,1),
+                        f = 0.8,
+                        g = 0.25,
+                    }
+                    add(S.parts[S.idxs[S.yidx] + 1], lp)                    
+                end
+            end
         end
         if S.tree.t > 1 then
             S.tree.t, S.tree.r, S.tree.y0 = 0, 0, 5
@@ -1006,12 +1016,15 @@ local function update_intro()
     if S.state == "munch" then
         S.bronto.r = rnd() * 0.01
         if S.t % 8 == 0 then
-            for i = 1, 10 do
+            for i = 1, 2 do
                 local a = rnd()
                 local m = rnd()
                 add(S.ps, {
                     x = -3, y = -12, t = 0,
                     dx = cos(a) * m, dy = sin(a) * m,
+                    ang = rnd(),
+                    dr = rndr(-0.04, 0.04),
+                    d = rndr(0.7, 1.4),
                 })
             end
         end
@@ -1027,6 +1040,7 @@ local function update_intro()
         p.x = p.x + p.dx
         p.y = p.y + p.dy
         p.dy = p.dy + 0.1
+        p.ang = p.ang + p.dr
         p.t = p.t + 1
         if p.t > 10 then
             del(S.ps, p)
@@ -1151,7 +1165,9 @@ local function draw_intro()
     end
 
     for p in all(S.ps) do
-        pset(p.x, p.y, 11)
+        local ox = cos(p.ang) * p.d
+        local oy = sin(p.ang) * p.d
+        line(p.x + ox, p.y + oy, p.x - ox, p.y - oy, 11)
     end
 
     -- SUPER EXTINCTION EVENT zooming title

@@ -1041,7 +1041,10 @@ function Cart.update()
                         lp.x, lp.y = gpos(p)
                         lp.t = 4
                         lp.c = tree.c
-                        lp.type = "point"
+                        lp.type = "line"
+                        lp.a = rnd()
+                        lp.dr = rndr(-0.06, 0.06)
+                        lp.d = rndr(0.7, 1.3)
                         addchild(S.e, lp)
                         local pa = atan2(p.x, p.y)
                         lp.x = lp.x + cos(pa) * 12 + cos(pa + 0.25) * 10 * p.d * -1
@@ -1183,11 +1186,11 @@ function Cart.draw()
     -- Particles
     for part in all(S.parts) do
         if part.type == "line" then
-            local x1 = part.x + cos(part.a) * part.d
-            local x2 = part.x - cos(part.a) * part.d
-            local y1 = part.y + sin(part.a) * part.d
-            local y2 = part.y - sin(part.a) * part.d
-            line(x1, y1, x2, y2, part.c)
+            local px, py = gpos(part)
+            local pa = part.a + (part.parent and (part.parent.r or 0) or 0)
+            local ox = cos(pa) * part.d
+            local oy = sin(pa) * part.d
+            line(px + ox, py + oy, px - ox, py - oy, part.c)
         elseif part.type == "point" then
             local px, py = gpos(part)
             pset(px, py, part.c)

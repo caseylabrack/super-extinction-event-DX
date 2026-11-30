@@ -21,6 +21,24 @@ GlowConfig.SCHEMA = {
 -- Named presets for rapid testing and A/B comparison
 GlowConfig.PRESETS = {
     {
+        name = "glowier",
+        values = {
+            enabled          = true,
+            line_weight      = 0.44,
+            core_boost       = 1.50,
+            core_white_mix   = 0.24,
+            tight_intensity  = 0.85,
+            tight_radius     = 2.75,
+            wide_intensity   = 1.90,
+            wide_radius      = 8.0,
+            threshold        = 0.00,
+            persistence      = 0.32,
+            flicker          = 0.03,
+            vignette         = 0.22,
+            bg_glow          = 0.06,
+        }   
+    },
+    {
         name = "arcade crt",
         values = {
             enabled         = true,
