@@ -917,6 +917,18 @@ local function circle_segments(r)
     return max(24, min(192, floor(r * 3.2)))
 end
 
+function G.polyfill(pts, c)
+    flush_poly()
+    if c ~= nil then cur_col = c end
+    if not in_frame or not pts or #pts < 6 then return end
+    set_draw_color(cur_col)
+    local shifted = {}
+    for i = 1, #pts do
+        shifted[i] = pts[i] + 0.5
+    end
+    love.graphics.polygon("fill", shifted)
+end
+
 function G.circ(cx, cy, r, c)
     flush_poly()
     if c ~= nil then cur_col = c end

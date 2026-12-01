@@ -12,8 +12,8 @@ local abs, flr, ceil, mid, sgn, max = M.abs, M.flr, M.ceil, M.mid, M.sgn, M.max
 local cos, sin, atan2 = M.cos, M.sin, M.atan2
 local rnd, add, del, deli, all, split, tonum = M.rnd, M.add, M.del, M.deli, M.all, M.split, M.tonum
 
-local cls, camera, color, line, rect, circ, circfill, pset, pal, spr, sspr =
-    G.cls, G.camera, G.color, G.line, G.rect, G.circ, G.circfill, G.pset, G.pal, G.spr, G.sspr
+local cls, camera, color, line, rect, polyfill, circ, circfill, pset, pal, spr, sspr =
+    G.cls, G.camera, G.color, G.line, G.rect, G.polyfill, G.circ, G.circfill, G.pset, G.pal, G.spr, G.sspr
 local sfx, music, astat = Audio.sfx, Audio.music, Audio.stat
 local btn, btnp = Input.btn, Input.btnp
 local cartdata, dget, dset = Save.cartdata, Save.dget, Save.dset
@@ -24,8 +24,8 @@ local cvstring, texttick = Sh.cvstring, Sh.texttick
 local anykey, polartocart, distt, disto, distot, rndr, tconcat =
     Sh.anykey, Sh.polartocart, Sh.distt, Sh.disto, Sh.distot, Sh.rndr, Sh.tconcat
 local sad, easeinexpo, easeinoutcubic, cprint = Sh.sad, Sh.easeinexpo, Sh.easeinoutcubic, Sh.cprint
-local translate, gpos, gposr, addchild, renderpoly, render_ent, ent2lineparts =
-    Sh.translate, Sh.gpos, Sh.gposr, Sh.addchild, Sh.renderpoly, Sh.render_ent, Sh.ent2lineparts
+local translate, rotate, gpos, gposr, addchild, renderpoly, render_ent, ent2lineparts =
+    Sh.translate, Sh.rotate, Sh.gpos, Sh.gposr, Sh.addchild, Sh.renderpoly, Sh.render_ent, Sh.ent2lineparts
 local rexgoals, diamgoals = Sh.rexgoals, Sh.diamgoals
 
 local EXT_PAL = split("129,130,14,132,133,134,135,136,137,138,139,140,141,142,143,0")
@@ -78,6 +78,13 @@ local pteropts2  = split("-10.49,1.5,-2.18,-3.28,2.91,-1.48,4.51,-2.5,3.51,-5.5,
 local eggpts     = split("1.51,2.5,2.51,1.5,2.51,-1.5,0.51,-3.5,-1.49,-1.5,-1.49,1.5,-0.49,2.5,1.51,2.5")
 local crownpts   = split("-4,-4,-2,-2,0,-4,2,-2,4,-4,4,2,-4,2,-4,-4")
 local diampts    = split("-3,-5,-5,-3,0,2,5,-3,3,-5")
+
+local earth_poly = {}
+for i = 0, 15 do
+    local a = i / 16
+    add(earth_poly, cos(a) * 29)
+    add(earth_poly, sin(a) * 29)
+end
 
 local S = {}
 local host = nil
@@ -1144,10 +1151,11 @@ function Cart.draw()
     for s in all(S.sks) do render_ent(s) end
     for gb in all(S.gbs) do render_ent(gb) end
 
-    -- Earth surface
+    -- Earth surface (16-sided vector polygon, filled black)
     if not S.gameover then
-        circfill(S.e.x, S.e.y, 29, 0)
-        circ(S.e.x, S.e.y, 29, S.e.c)
+        local ep = translate(rotate(earth_poly, S.e.r), -S.e.x, -S.e.y)
+        polyfill(ep, 0)
+        renderpoly(ep, S.e.c)
     end
 
     -- Players & blinking respawn ghosts
