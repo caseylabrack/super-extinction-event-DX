@@ -1178,7 +1178,9 @@ function Cart.draw()
 
     render_ent(S.bo)
     if S.bo.enabled ~= false then
-        sspr(10, 8, 11, 14, S.bo.x - 6, S.bo.y - 6)
+        cprint("the", S.bo.x, S.bo.y - 8.5, S.bo.c)
+        cprint("big", S.bo.x, S.bo.y - 2.5, S.bo.c)
+        cprint("one", S.bo.x, S.bo.y + 3.5, S.bo.c)
     end
 
     -- Particles

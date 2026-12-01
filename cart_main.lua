@@ -372,6 +372,10 @@ local function init_menu()
     S.mframes[4].c = 13
 
     S.introd = 30
+    for a in all(S.anims) do
+        a.x = a.x0 - S.xoffs[1]
+        a.y = a.y0 - S.yoff
+    end
     sfx(20)
 end
 

@@ -22,6 +22,7 @@ local active_cart_name = "main"
 local active_cart = nil
 local current_param = ""
 local menuitems = {}
+local load_gen = 0
 
 -- PICO-8 style pause menu state
 local paused = false
@@ -57,6 +58,8 @@ local function load_cart(name, param)
     current_param = (param ~= nil) and tostring(param) or ""
     menuitems = {}
     accum = 0
+    load_gen = load_gen + 1
+    local my_gen = load_gen
 
     Gfx.resetState()
     Input.resetRepeat()
@@ -65,7 +68,13 @@ local function load_cart(name, param)
 
     active_cart.init(host_api)
     PerfHUD.setContext(active_cart_name, select(4, Gfx.getViewport()))
-    render_game_frame()
+    -- Match PICO-8 lifecycle (_init -> _update -> _draw) so first frame is always updated
+    if load_gen == my_gen and active_cart then
+        active_cart.update()
+    end
+    if load_gen == my_gen then
+        render_game_frame()
+    end
 end
 
 host_api = {
@@ -314,12 +323,17 @@ function love.update(dt)
         else
             Input.clear()
         end
+        local gen = load_gen
         if active_cart then
             local tu = PerfHUD.isOpen() and love.timer.getTime() or nil
             active_cart.update()
             if tu then
                 PerfHUD.recordUpdate(love.timer.getTime() - tu)
             end
+        end
+        if load_gen ~= gen then
+            -- Cart switched during update(); its first update+draw already ran cleanly
+            break
         end
         render_game_frame()
         accum = accum - FIXED_DT
