@@ -48,6 +48,11 @@ local RAW_SPINO_WALKIN_UP    = split("-0.53,-19.01,-2.24,-10.54,-1.68,-6.53,-4.9
 local RAW_SPINO_WALKOUT_DOWN = split("10.26,-12.42,1.23,-12.29,-1.24,-11.86,-1.69,-6.53,-5.01,-10.97,-7.97,-11,-8.3,-8.11,-10.77,-7.95,-8.95,-3.92,-13.93,1.9,-8.41,-1.98,-7.77,0.3,-5.59,-3.01,-2.01,-3.29,3.09,-0.39,1.51,-3.63,0.94,-6.67,1.17,-9.41,11.41,-11.1")
 local RAW_SPINO_WALKOUT_UP   = split("-0.53,-19.01,-2.24,-10.54,-1.68,-6.53,-4.99,-10.97,-7.96,-11,-8.29,-8.11,-10.75,-7.95,-9.15,-3.92,-13.92,1.9,-8.4,-1.98,-7.76,0.3,-5.58,-3.01,-1.99,-3.29,3.1,-0.39,1.52,-3.63,0.95,-6.67,2.42,-9.41,3.77,-18.83,0.34,-11.45")
 local RAW_FISH_IDLE          = split("2.97,0.36,0.31,-1.97,-2.49,-0.15,-4.46,-1.42,-3.64,2.15,-2.31,0.94,0.08,2.29")
+local RAW_MAMS_IDLE          = split("-1.2,-0.7,-1.5,-2.5,-0.7,-5.3,-1.1,-7.1,2.6,-7.9,1.3,-5,2.6,-3.1,1.1,-3,1.8,-0.7,-0.4,0.2,-3,0.7")
+local RAW_MAMS_RUN1          = split("-3.3,-3.4,-1.8,-4.4,1.1,-4.7,2.6,-5.8,4.8,-2.8,1.7,-2.7,0.4,-0.9,-0.2,-2.2,-1.1,-0.8,-2.7,-2.3,-6.4,-2.4")
+local RAW_MAMS_RUN2          = split("-3.3,-3.4,-1.8,-4.4,1.1,-4.7,2.6,-5.8,4.8,-2.8,1.7,-2.7,2.4,-0.8,-0.2,-2.2,-2.8,-0.6,-2.7,-2.3,-6.4,-2.4")
+local RAW_GRUB1              = split("-3,0,-3,-2,0,-4,3,-2,3,0,0,-2")
+local RAW_GRUB2              = split("-3,0,-3,-2,0,-2,3,-2,3,0,0,0")
 
 local S = {}
 local host = nil
@@ -262,9 +267,9 @@ local function init_menu()
     S.dbtext = {}
     S.ditext = {}
     S.earths = {}
-    S.parts = { {}, {}, {} }
+    S.parts = { {}, {}, {}, {} }
     S.pressx = {}
-    S.bscore, S.oscore, S.sscore = 0, 0, 0
+    S.bscore, S.oscore, S.sscore, S.mscore = 0, 0, 0, 0
     S.anims = {}
 
     S.bronto = new_ent()
@@ -277,7 +282,7 @@ local function init_menu()
     S.tree = new_ent()
     S.tree.frames = { RAW_TREEPTS }
     S.tree.c, S.tree.t = 10, 0
-    S.tree.x0, S.tree.y0 = 5, 10
+    S.tree.x0, S.tree.y0 = 5, 5
     add(S.anims, S.tree)
 
     S.ovi = new_ent()
@@ -319,6 +324,34 @@ local function init_menu()
     S.sfs = {}
     S.sfish_t = 0
     add(S.anims, S.spino)
+
+    S.mam1 = new_ent()
+    S.mam1.frames = { RAW_MAMS_IDLE, RAW_MAMS_RUN1, RAW_MAMS_RUN2 }
+    S.mam1.x0, S.mam1.y0 = -20, 10
+    S.mam1.d, S.mam1.c = 1, 15
+    S.mam1.s, S.mam1.rcr = 0.45, 4
+    S.mam1.gr, S.mam1.state = true, "idle"
+    add(S.anims, S.mam1)
+
+    S.mam2 = new_ent()
+    S.mam2.frames = { RAW_MAMS_IDLE, RAW_MAMS_RUN1, RAW_MAMS_RUN2 }
+    S.mam2.x0, S.mam2.y0 = 20, 10
+    S.mam2.d, S.mam2.c = -1, 7
+    S.mam2.s, S.mam2.rcr = 0.45, 4
+    S.mam2.gr, S.mam2.state = true, "idle"
+    add(S.anims, S.mam2)
+
+    S.grub = new_ent()
+    S.grub.frames = { RAW_GRUB1, RAW_GRUB2 }
+    S.grub.x0, S.grub.y0 = 0, 10
+    S.grub.c, S.grub.fr = 10, 2
+    S.grub.scale, S.grub.enabled = 0.1, false
+    S.grub.t, S.grub.hpm, S.grub.hp = 0, 25, 25
+    add(S.anims, S.grub)
+
+    S.mphase = "pause"
+    S.mpause_t = 105
+    S.m_eater, S.m_chaser, S.m_bumped = nil, nil, nil
 
     local speciescolor = 3
     S.speciestxt = { {}, {}, {}, {} }
@@ -654,6 +687,209 @@ local function update_menu()
         if rst == 3 then S.spino.fr = 4 + rframe; S.spino.jaw.r = 0.15 end
     end
 
+    -- Mammals (2P) preview animation
+    if S.yidx == 1 and S.idxs[0] == 1 then
+        local mams = { S.mam1, S.mam2 }
+        local mlayer = S.parts[4]
+
+        local function spawn_grub_part()
+            local va = 0.25 + rndr(-0.12, 0.12)
+            add(mlayer, {
+                x = S.grub.x0 - S.xoffs[1],
+                y = S.grub.y0 - 2 - S.yoff,
+                dx = cos(va) * 2,
+                dy = sin(va) * 2,
+                f = 0.9,
+                t = 10,
+                c = 11,
+                type = "line",
+                a = rnd(),
+                dr = rndr(-0.04, 0.04),
+                d = rndr(0.7, 1.4),
+            })
+        end
+
+        if S.mphase == "pause" then
+            S.mam1.state, S.mam2.state = "idle", "idle"
+            S.mpause_t = S.mpause_t + 1
+            if S.mpause_t >= 120 then
+                -- Pick a grub position in the middle third [-10, 10] with a clear race winner
+                local best_x = 0
+                local best_score = -999
+                for i = 1, 20 do
+                    local cand = rndr(-10, 10)
+                    local d1 = abs(S.mam1.x0 - cand)
+                    local d2 = abs(S.mam2.x0 - cand)
+                    local dmin = (d1 < d2) and d1 or d2
+                    local ddiff = abs(d1 - d2)
+                    if dmin >= 6 and ddiff >= 8 then
+                        best_x = cand
+                        break
+                    end
+                    local sc = ddiff + (dmin >= 5 and 20 or dmin)
+                    if sc > best_score then
+                        best_score = sc
+                        best_x = cand
+                    end
+                end
+                S.grub.x0, S.grub.y0 = best_x, 10
+                S.grub.t = 0
+                S.grub.hp = S.grub.hpm
+                S.grub.scale = 0.1
+                S.grub.fr = 2
+                S.grub.d = (rnd() > 0.5) and 1 or -1
+                S.grub.enabled = true
+                S.m_eater, S.m_chaser, S.m_bumped = nil, nil, nil
+                S.mphase = "rise"
+            end
+        elseif S.mphase == "rise" then
+            S.mam1.state, S.mam2.state = "idle", "idle"
+            S.grub.t = S.grub.t + 1
+            S.grub.scale = mid(0.1, S.grub.t / 15, 1)
+            S.grub.fr = 2
+            if S.grub.t >= 15 then
+                S.grub.scale = 1
+                S.mphase = "chase"
+            end
+        elseif S.mphase == "chase" then
+            S.grub.fr = flr(S.t / 10) % 2 + 1
+            if not S.m_eater then
+                S.grub.x0 = mid(-10, S.grub.x0 + S.grub.d * 0.08, 10)
+                for m in all(mams) do
+                    local diff = S.grub.x0 - m.x0
+                    if abs(diff) <= 3 then
+                        S.m_eater = m
+                        S.m_chaser = (m == S.mam1) and S.mam2 or S.mam1
+                        m.state = "idle"
+                        m.dx = 0
+                    else
+                        m.d = sgn(diff)
+                        if m.gr then
+                            m.dx = m.dx + m.d * m.s
+                        end
+                        m.state = "run"
+                    end
+                end
+            else
+                -- First player eats while second player charges in to bump them
+                local eater = S.m_eater
+                local chaser = S.m_chaser
+                eater.state = "idle"
+                eater.dx = 0
+                if S.grub.x0 ~= eater.x0 then
+                    eater.d = sgn(S.grub.x0 - eater.x0)
+                end
+                if S.t % 2 == 0 then
+                    spawn_grub_part()
+                end
+
+                local cdiff = eater.x0 - chaser.x0
+                if cdiff ~= 0 then
+                    chaser.d = sgn(cdiff)
+                end
+                if chaser.gr then
+                    chaser.dx = chaser.dx + chaser.d * chaser.s
+                end
+                chaser.state = "run"
+
+                -- Crash collision (momentum swap + upward launch like cart_game)
+                if abs((eater.x0 + eater.dx) - (chaser.x0 + chaser.dx)) < 4.5 then
+                    local impact_dx = chaser.dx
+                    if abs(impact_dx) < 0.8 then
+                        impact_dx = chaser.d * 1.2
+                    end
+                    eater.dx = impact_dx * 3.0
+                    chaser.dx = 0
+                    eater.gr, chaser.gr = false, false
+                    eater.dy = -6
+                    chaser.dy = -5
+                    eater.state, chaser.state = "idle", "idle"
+                    S.m_bumped = eater
+                    S.m_eater = chaser
+                    S.m_chaser = nil
+                    S.mphase = "eat"
+                end
+            end
+        elseif S.mphase == "eat" then
+            S.grub.fr = flr(S.t / 10) % 2 + 1
+            if S.m_bumped then
+                S.m_bumped.state = "idle"
+            end
+            local eater = S.m_eater
+            if eater.gr then
+                local diff = S.grub.x0 - eater.x0
+                if abs(diff) > 3 then
+                    eater.d = sgn(diff)
+                    eater.dx = eater.dx + eater.d * eater.s
+                    eater.state = "run"
+                else
+                    eater.state = "idle"
+                    eater.dx = 0
+                    if diff ~= 0 then
+                        eater.d = sgn(diff)
+                    end
+                    S.grub.hp = S.grub.hp - 1
+                    if S.t % 2 == 0 then
+                        spawn_grub_part()
+                    end
+                    if S.grub.hp <= 0 then
+                        S.grub.enabled = false
+                        S.mscore = S.mscore + 1
+                        add(mlayer, {
+                            x = S.grub.x0 - S.xoffs[1],
+                            y = S.grub.y0 - 12 - S.yoff,
+                            t = 30,
+                            c = S.grub.c,
+                            dx = 0,
+                            dy = -3,
+                            f = 0.8,
+                            type = "text",
+                            label = "+" .. S.mscore,
+                        })
+                        S.mphase = "pause"
+                        S.mpause_t = 0
+                    end
+                end
+            else
+                eater.state = "idle"
+            end
+        end
+
+        -- Integrate mammal physics & run animations
+        for m in all(mams) do
+            if not m.gr then
+                m.dy = m.dy + 1
+                m.y0 = m.y0 + m.dy
+                if m.y0 >= 10 then
+                    m.y0 = 10
+                    m.dy = 0
+                    m.gr = true
+                    if m == S.m_bumped and m.x0 ~= 0 then
+                        m.d = (m.x0 < 0) and 1 or -1
+                    end
+                end
+            end
+
+            m.x0 = m.x0 + m.dx
+            if m.x0 < -24 then
+                m.x0 = -24
+                m.dx = 0
+            elseif m.x0 > 24 then
+                m.x0 = 24
+                m.dx = 0
+            end
+            m.dx = m.dx * (m.gr and 0.75 or 0.84)
+
+            if m.gr and m.state == "run" then
+                m.fr = (S.t % m.rcr < m.rcr / 2) and 2 or 3
+                m.y0 = 10 - abs(sin(m.x0 * 0.08)) * 1.2
+            else
+                m.fr = 1
+                if m.gr then m.y0 = 10 end
+            end
+        end
+    end
+
     -- Navigation buttons
     if btnp(RIGHT) and not S.moving and S.t > S.introd then
         local lastxidx = (S.yidx == 1) and 2 or 1
@@ -878,6 +1114,10 @@ local function draw_menu()
         render_ent_sph(S.bronto)
         render_ent_sph(S.egg)
         render_ent_sph(S.ptero)
+    else
+        render_ent_sph(S.grub)
+        render_ent_sph(S.mam1)
+        render_ent_sph(S.mam2)
     end
 
     -- Dino carousel frames
