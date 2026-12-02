@@ -22,8 +22,8 @@ local LEFT, RIGHT, UP, DOWN, BTN_O, BTN_X = 0, 1, 2, 3, 4, 5
 
 local vstring, cvstring = Sh.vstring, Sh.cvstring
 local disto, rndr, tconcat, contains, cprint = Sh.disto, Sh.rndr, Sh.tconcat, Sh.contains, Sh.cprint
-local translate, gpos, renderpoly, pushtransforms, render_ent =
-    Sh.translate, Sh.gpos, Sh.renderpoly, Sh.pushtransforms, Sh.render_ent
+local translate, gpos, addchild, renderpoly, pushtransforms, render_ent =
+    Sh.translate, Sh.gpos, Sh.addchild, Sh.renderpoly, Sh.pushtransforms, Sh.render_ent
 local easeoutcubic = Sh.easeoutcubic
 local rexgoals, diamgoals = Sh.rexgoals, Sh.diamgoals
 
@@ -41,7 +41,13 @@ local RAW_OVI_IDLE    = split("6.51,-10.95,7.8,-10.5,8.36,-13.14,5.16,-12.97,3.8
 local RAW_OVI_RUN1    = split("7.197,-8.871,9.272,-8.703,9.833,-11.338,6.636,-11.17,3.103,-9.432,-13.047,-12.235,-4.131,-7.861,-5.981,-5.618,-8.729,-1.356,-7.103,-0.571,-4.972,-3.712,-0.598,-5.001,0.636,-3.319,4.617,-1.469,6.3,-1.805,2.542,-4.609,3.944,-6.067,7.085,-5.618,8.206,-6.628,5.627,-7.525")
 local RAW_OVI_RUN2    = split("7.309,-8.888,9.384,-8.72,9.945,-11.355,6.748,-11.187,3.215,-9.449,-12.935,-12.253,-4.019,-7.879,-1.818,-4.71,-2.617,-3.112,-2.449,-1.57,-1.159,-1.43,-0.177,-3.589,1.617,-1.766,2.598,-1.85,1.421,-4.991,4.141,-6.533,7.197,-5.635,8.318,-6.645,5.739,-7.542")
 local RAW_EGGPTS      = split("1.51,2.5,2.51,1.5,2.51,-1.5,0.51,-3.5,-1.49,-1.5,-1.49,1.5,-0.49,2.5,1.51,2.5")
-local RAW_SPINO_IDLE  = split("10.26,-12.41,1.23,-12.29,-1.24,-11.86,-1.69,-6.53,-5.01,-10.97,-7.97,-11,-8.3,-8.11,-10.77,-7.95,-8.95,-3.92,-13.93,1.9,-8.41,-1.98,-6.07,-0.01,-5.59,-3,-2.01,-3.29,1.16,-0.31,1.51,-3.63,0.94,-6.67,1.17,-9.41,11.41,-11.1")
+local RAW_SPINO_IDLE         = split("10.26,-12.41,1.23,-12.29,-1.24,-11.86,-1.69,-6.53,-5.01,-10.97,-7.97,-11,-8.3,-8.11,-10.77,-7.95,-8.95,-3.92,-13.93,1.9,-8.41,-1.98,-6.07,-0.01,-5.59,-3,-2.01,-3.29,1.16,-0.31,1.51,-3.63,0.94,-6.67,1.17,-9.41,11.41,-11.1")
+local RAW_SPINO_CATCH        = split("-0.531,-19.007,-2.241,-10.545,-1.676,-6.532,-4.993,-10.968,-7.962,-11.001,-8.287,-8.114,-10.754,-7.949,-9.153,-3.923,-13.918,1.899,-8.397,-1.984,-6.059,-0.01,-5.576,-3.005,-1.994,-3.29,1.169,-0.311,1.519,-3.628,0.95,-6.674,2.422,-9.406,3.767,-18.827,0.344,-11.447")
+local RAW_SPINO_WALKIN_DOWN  = split("10.259,-12.415,1.229,-12.293,-1.238,-11.862,-1.689,-6.532,-5.006,-10.968,-7.975,-11.001,-8.3,-8.114,-10.767,-7.949,-8.947,-3.923,-13.931,1.899,-8.41,-1.984,-4.218,-0.242,-5.589,-3.005,-2.006,-3.29,-2.009,-0.465,1.507,-3.628,0.937,-6.674,1.174,-9.406,11.411,-11.102")
+local RAW_SPINO_WALKIN_UP    = split("-0.53,-19.01,-2.24,-10.54,-1.68,-6.53,-4.99,-10.97,-7.96,-11,-8.29,-8.11,-10.75,-7.95,-9.15,-3.92,-13.92,1.9,-8.4,-1.98,-4.21,-0.24,-5.58,-3.01,-1.99,-3.29,-2,-0.47,1.52,-3.63,0.95,-6.67,2.42,-9.41,3.77,-18.83,0.34,-11.45")
+local RAW_SPINO_WALKOUT_DOWN = split("10.26,-12.42,1.23,-12.29,-1.24,-11.86,-1.69,-6.53,-5.01,-10.97,-7.97,-11,-8.3,-8.11,-10.77,-7.95,-8.95,-3.92,-13.93,1.9,-8.41,-1.98,-7.77,0.3,-5.59,-3.01,-2.01,-3.29,3.09,-0.39,1.51,-3.63,0.94,-6.67,1.17,-9.41,11.41,-11.1")
+local RAW_SPINO_WALKOUT_UP   = split("-0.53,-19.01,-2.24,-10.54,-1.68,-6.53,-4.99,-10.97,-7.96,-11,-8.29,-8.11,-10.75,-7.95,-9.15,-3.92,-13.92,1.9,-8.4,-1.98,-7.76,0.3,-5.58,-3.01,-1.99,-3.29,3.1,-0.39,1.52,-3.63,0.95,-6.67,2.42,-9.41,3.77,-18.83,0.34,-11.45")
+local RAW_FISH_IDLE          = split("2.97,0.36,0.31,-1.97,-2.49,-0.15,-4.46,-1.42,-3.64,2.15,-2.31,0.94,0.08,2.29")
 
 local S = {}
 local host = nil
@@ -298,9 +304,20 @@ local function init_menu()
     add(S.anims, S.ptero)
 
     S.spino = new_ent()
-    S.spino.frames = { RAW_SPINO_IDLE }
+    S.spino.frames = {
+        RAW_SPINO_IDLE, RAW_SPINO_CATCH,
+        RAW_SPINO_WALKIN_DOWN, RAW_SPINO_WALKIN_UP,
+        RAW_SPINO_WALKOUT_DOWN, RAW_SPINO_WALKOUT_UP,
+    }
     S.spino.x0, S.spino.y0 = 80 * 2, 11
+    S.spino.s = 0.75
     S.spino.c = 15
+    S.spino.cf = {}
+    S.spino.jaw = new_ent()
+    addchild(S.spino, S.spino.jaw)
+    S.spino.jaw.x, S.spino.jaw.y = 0, -12
+    S.sfs = {}
+    S.sfish_t = 0
     add(S.anims, S.spino)
 
     local speciescolor = 3
@@ -515,6 +532,128 @@ local function update_menu()
         end
     end
 
+    -- Spinosaurus preview animation
+    if S.yidx == 1 and S.idxs[1] == 2 then
+        local scx = S.bwps[1] * 2
+        S.sfish_t = S.sfish_t + 1
+        if #S.sfs == 0 and S.sfish_t > 20 then
+            S.sfish_t = 0
+            local target_x = rndr(scx - 12, scx + 14)
+            while abs(S.spino.x0 - target_x) < 10 do
+                target_x = rndr(scx - 12, scx + 14)
+            end
+            local fdx = rndr(-0.16, 0.16)
+            local start_x = mid(scx - 22, target_x - fdx * 48, scx + 22)
+            local nf = new_ent()
+            nf.frames = { RAW_FISH_IDLE }
+            nf.c = 3
+            nf.x0, nf.y0 = start_x, 10
+            nf.dx, nf.dy = fdx, rndr(-2.25, -2.0)
+            nf.r, nf.dr = rnd(), rndr(-0.05, 0.05)
+            nf.scale = 0.2
+            nf.t = 0
+            add(S.sfs, nf)
+
+            -- Water splash droplets as the fish leaps out
+            for i = 1, 5 do
+                add(S.parts[S.idxs[S.yidx] + 1], {
+                    x = start_x - S.xoffs[1],
+                    y = 10 - S.yoff,
+                    dx = rndr(-1, 1),
+                    dy = rndr(-2.2, -0.8),
+                    f = 0.9,
+                    g = 0.25,
+                    t = 8,
+                    c = 12,
+                    type = "point",
+                })
+            end
+        end
+
+        for fish in all(S.sfs) do
+            fish.t = fish.t + 1
+            fish.scale = mid(0.2, fish.t / 8, 1)
+            fish.dy = fish.dy + 0.075
+            fish.x0 = fish.x0 + fish.dx
+            fish.y0 = fish.y0 + fish.dy
+            fish.r = fish.r + fish.dr
+        end
+
+        S.spino.d = 1
+        local running = false
+        local mouth_open = false
+        local move_dir = 0
+
+        if #S.sfs > 0 then
+            local tf = S.sfs[1]
+            local desired_x = mid(scx - 14, tf.x0 - 1.5, scx + 14)
+            local dx = S.spino.x0 - desired_x
+            if abs(dx) > 1.5 then
+                running = true
+                move_dir = -sgn(dx)
+                S.spino.x0 = mid(S.spino.x0, S.spino.x0 - S.spino.s * sgn(dx), desired_x)
+            end
+            if tf.t > 12 then
+                mouth_open = true
+            end
+        end
+
+        -- Catch falling fish into Spino's mouth
+        for fish in all(S.sfs) do
+            if fish.dy > 0 and fish.y0 >= S.spino.y0 - 15 and abs((S.spino.x0 + 1.5) - fish.x0) < 6 then
+                del(S.sfs, fish)
+                if #S.spino.cf < 20 then
+                    local f = new_ent()
+                    f.x, f.y, f.r, f.frames, f.scale = S.spino.x, S.spino.y, rnd(), { RAW_FISH_IDLE }, 0.5
+                    f.c = 3
+                    addchild(S.spino.jaw, f)
+                    f.x = 4 + 8 * rnd()
+                    f.y = rnd() * 3
+                    add(S.spino.cf, f)
+                end
+
+                S.sscore = S.sscore + 1
+                local layer = S.parts[S.idxs[S.yidx] + 1]
+                for particle in all(layer) do
+                    if particle.id == "fish" then
+                        del(layer, particle)
+                    end
+                end
+                add(layer, {
+                    x = fish.x0 - S.xoffs[1],
+                    y = fish.y0 - 4 - S.yoff,
+                    t = 30,
+                    c = 10,
+                    dx = 0,
+                    dy = -3,
+                    f = 0.8,
+                    type = "text",
+                    id = "fish",
+                    label = tostring(S.sscore),
+                })
+
+                S.sfish_t = -15
+                running = false
+                mouth_open = false
+            elseif fish.y0 > 12 then
+                del(S.sfs, fish)
+                S.sfish_t = 0
+            end
+        end
+
+        local rst = (running and 1 or 0) + (mouth_open and 2 or 0)
+        local rframe
+        if move_dir < 0 then
+            rframe = (S.t % 8 < 4) and 0 or 2
+        else
+            rframe = (S.t % 4 < 2) and 0 or 2
+        end
+        if rst == 0 then S.spino.fr = 1; S.spino.jaw.r = 0 end
+        if rst == 1 then S.spino.fr = 3 + rframe; S.spino.jaw.r = 0 end
+        if rst == 2 then S.spino.fr = 2; S.spino.jaw.r = 0.15 end
+        if rst == 3 then S.spino.fr = 4 + rframe; S.spino.jaw.r = 0.15 end
+    end
+
     -- Navigation buttons
     if btnp(RIGHT) and not S.moving and S.t > S.introd then
         local lastxidx = (S.yidx == 1) and 2 or 1
@@ -691,6 +830,10 @@ local function update_menu()
         a.x = a.x0 - S.xoffs[1]
         a.y = a.y0 - S.yoff
     end
+    for fish in all(S.sfs) do
+        fish.x = fish.x0 - S.xoffs[1]
+        fish.y = fish.y0 - S.yoff
+    end
 
     doparticles()
 end
@@ -726,6 +869,12 @@ local function draw_menu()
         render_ent_sph(S.tree)
         render_ent_sph(S.ovi)
         render_ent_sph(S.spino)
+        for f in all(S.spino.cf) do
+            render_ent_sph(f)
+        end
+        for fish in all(S.sfs) do
+            render_ent_sph(fish)
+        end
         render_ent_sph(S.bronto)
         render_ent_sph(S.egg)
         render_ent_sph(S.ptero)
