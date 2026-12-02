@@ -22,8 +22,8 @@ local LEFT, RIGHT, UP, DOWN, BTN_O, BTN_X = 0, 1, 2, 3, 4, 5
 
 local vstring, cvstring = Sh.vstring, Sh.cvstring
 local disto, rndr, tconcat, contains, cprint = Sh.disto, Sh.rndr, Sh.tconcat, Sh.contains, Sh.cprint
-local translate, gpos, addchild, renderpoly, pushtransforms, render_ent =
-    Sh.translate, Sh.gpos, Sh.addchild, Sh.renderpoly, Sh.pushtransforms, Sh.render_ent
+local translate, scale, gpos, addchild, renderpoly, pushtransforms, render_ent =
+    Sh.translate, Sh.scale, Sh.gpos, Sh.addchild, Sh.renderpoly, Sh.pushtransforms, Sh.render_ent
 local easeoutcubic = Sh.easeoutcubic
 local rexgoals, diamgoals = Sh.rexgoals, Sh.diamgoals
 
@@ -53,6 +53,13 @@ local RAW_MAMS_RUN1          = split("-3.3,-3.4,-1.8,-4.4,1.1,-4.7,2.6,-5.8,4.8,
 local RAW_MAMS_RUN2          = split("-3.3,-3.4,-1.8,-4.4,1.1,-4.7,2.6,-5.8,4.8,-2.8,1.7,-2.7,2.4,-0.8,-0.2,-2.2,-2.8,-0.6,-2.7,-2.3,-6.4,-2.4")
 local RAW_GRUB1              = split("-3,0,-3,-2,0,-4,3,-2,3,0,0,-2")
 local RAW_GRUB2              = split("-3,0,-3,-2,0,-2,3,-2,3,0,0,0")
+
+local earth_poly = {}
+for i = 0, 15 do
+    local a = i / 16
+    add(earth_poly, cos(a) * 29)
+    add(earth_poly, sin(a) * 29)
+end
 
 local S = {}
 local host = nil
@@ -712,7 +719,7 @@ local function update_menu()
         if S.mphase == "pause" then
             S.mam1.state, S.mam2.state = "idle", "idle"
             S.mpause_t = S.mpause_t + 1
-            if S.mpause_t >= 120 then
+            if S.mpause_t >= 90 then
                 -- Pick a grub position in the middle third [-10, 10] with a clear race winner
                 local best_x = 0
                 local best_score = -999
@@ -1345,10 +1352,6 @@ local function init_intro()
         })
     end
 
-    S.bronto_idle = translate(S.bronto_idle, 8, -4)
-    S.bronto_run1 = translate(S.bronto_run1, 8, -4)
-    S.bronto_run2 = translate(S.bronto_run2, 8, -4)
-
     S.bronto = {
         x = -70, y = 0, a = 0, r = 0, d = 1, c = 15,
         enabled = true, scale = 1,
@@ -1410,8 +1413,8 @@ local function update_intro()
     if S.state == "start" then
         S.bronto.x = S.bronto.x + 0.5
         S.bronto.fr = (S.t % 6 > 2) and 2 or 3
-        if S.bronto.x > -3 then
-            S.bronto.x = -3
+        if S.bronto.x > 0 then
+            S.bronto.x = 0
             S.bronto.fr = 1
             S.state = "munch"
             S.stst = S.t
@@ -1551,7 +1554,7 @@ end
 local function draw_intro()
     if S.e.enabled then
         circfill(0, 0, 29 * S.e.scale, 0)
-        circ(0, 0, 29 * S.e.scale, S.e.c)
+        renderpoly(scale(earth_poly, S.e.scale, S.e.scale), S.e.c)
     end
 
     if S.e.scale > 0 then
@@ -1646,9 +1649,9 @@ function Cart.init(host_api)
 
     pal(EXT_PAL, 1)
 
-    S.bronto_idle = RAW_BRONTO_IDLE
-    S.bronto_run1 = RAW_BRONTO_RUN1
-    S.bronto_run2 = RAW_BRONTO_RUN2
+    S.bronto_idle = translate(RAW_BRONTO_IDLE, 8, -4)
+    S.bronto_run1 = translate(RAW_BRONTO_RUN1, 8, -4)
+    S.bronto_run2 = translate(RAW_BRONTO_RUN2, 8, -4)
 
     S.scene = (host.stat6() == "menu") and 2 or 1
 

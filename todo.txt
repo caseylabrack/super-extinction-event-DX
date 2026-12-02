@@ -1,0 +1,10 @@
+--fix munch particles position in gameplay
+--upload the repo
+
+
+ideas:
+--sudden death mode?
+----keep scoring indefinitely, next death ends the round
+----diamond mode? no big one?
+--win at coop?
+----breakdown final score by who scored most
