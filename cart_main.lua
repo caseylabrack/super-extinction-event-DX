@@ -493,6 +493,20 @@ local function update_menu()
             end
             S.egg.x0 = nextx
             S.egg.y0 = S.ptero.y0
+
+            S.oscore = S.oscore + 1
+            local tp = {
+                x = S.ovi.x0 - S.xoffs[1],
+                y = S.ovi.y0 - 16 - S.yoff,
+                t = 30,
+                c = 9,
+                dx = 0,
+                dy = -3,
+                f = 0.8,
+                type = "text",
+                label = "+" .. S.oscore,
+            }
+            add(S.parts[S.idxs[S.yidx] + 1], tp)
         end
         if S.ptero.d == 1 and S.egg.enabled == false then
             if abs(S.ptero.x0 - S.egg.x0) < 1 then

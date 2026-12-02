@@ -1132,6 +1132,30 @@ function Cart.update()
     end
 end
 
+local function draw_bar_avoiding(x0, x1, y, col, centers, r)
+    if x1 <= x0 then return end
+    local gaps = {}
+    for cx in all(centers) do
+        local gl, gr = cx - r, cx + r
+        if gr > x0 and gl < x1 then
+            add(gaps, { gl, gr })
+        end
+    end
+    table.sort(gaps, function(a, b) return a[1] < b[1] end)
+    local cur = x0
+    for g in all(gaps) do
+        if g[1] > cur then
+            line(cur, y, g[1], y, col)
+        end
+        if g[2] > cur then
+            cur = g[2]
+        end
+    end
+    if cur < x1 then
+        line(cur, y, x1, y, col)
+    end
+end
+
 function Cart.draw()
     cls()
     camera(-64, -64)
@@ -1223,9 +1247,6 @@ function Cart.draw()
         if S.e_t > 60 then
             texttick(S.gtxt)
 
-            -- Track
-            line(-34, y, 34, y, 5)
-
             if #S.scores > 0 and S.e_t % 4 == 0 then
                 local sc = deli(S.scores, 1)
                 S.rscore = S.rscore + sc
@@ -1245,15 +1266,26 @@ function Cart.draw()
                 add(S.parts, z)
             end
 
+            local mr = 1.5
             local scorep = S.rscore / endline
             local endpoint = -34 + 68 * scorep
-            line(-34, y, endpoint, y, 10)
-            rect(endpoint - 1, y - 1, endpoint + 1, y + 1, 10)
-
+            local diamond_xs = { endpoint }
             for os in all(S.oldscores) do
-                local osx = -34 + 68 * (os / endline)
-                rect(osx - 1, y - 1, osx + 1, y + 1, 11)
+                add(diamond_xs, -34 + 68 * (os / endline))
             end
+            -- Track (unfilled portion to the right of the score diamond, avoiding all diamonds)
+            draw_bar_avoiding(endpoint + mr, 34, y, 5, diamond_xs, mr)
+            -- Score line (up to the leftmost vertex of the score diamond)
+            if endpoint - mr > -34 then
+                line(-34, y, endpoint - mr, y, 10)
+            end
+
+            -- Old score diamonds underneath, current score diamond on top
+            for i = 2, #diamond_xs do
+                local osx = diamond_xs[i]
+                renderpoly({ osx, y - mr, osx + mr, y, osx, y + mr, osx - mr, y }, 11)
+            end
+            renderpoly({ endpoint, y - mr, endpoint + mr, y, endpoint, y + mr, endpoint - mr, y }, 10)
 
             local col = 6
             if S.score > S.oldhs then
