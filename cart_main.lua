@@ -53,6 +53,8 @@ local RAW_MAMS_RUN1          = split("-3.3,-3.4,-1.8,-4.4,1.1,-4.7,2.6,-5.8,4.8,
 local RAW_MAMS_RUN2          = split("-3.3,-3.4,-1.8,-4.4,1.1,-4.7,2.6,-5.8,4.8,-2.8,1.7,-2.7,2.4,-0.8,-0.2,-2.2,-2.8,-0.6,-2.7,-2.3,-6.4,-2.4")
 local RAW_GRUB1              = split("-3,0,-3,-2,0,-4,3,-2,3,0,0,-2")
 local RAW_GRUB2              = split("-3,0,-3,-2,0,-2,3,-2,3,0,0,0")
+local RAW_TIARA              = split("8.3,-57.3,6.3,-55.3,10.2,-50.4,7.3,-48.4,11.3,-49.4,15.2,-48.4,12.4,-50.4,16.3,-55.3,14.3,-57.3")
+local RAW_CROWN              = split("-4,-4,-2,-2,0,-4,2,-2,4,-4,4,2,-4,2,-4,-4")
 
 local earth_poly = {}
 for i = 0, 15 do
@@ -335,7 +337,7 @@ local function init_menu()
     S.mam1 = new_ent()
     S.mam1.frames = { RAW_MAMS_IDLE, RAW_MAMS_RUN1, RAW_MAMS_RUN2 }
     S.mam1.x0, S.mam1.y0 = -20, 10
-    S.mam1.d, S.mam1.c = 1, 15
+    S.mam1.d, S.mam1.c = 1, 3
     S.mam1.s, S.mam1.rcr = 0.45, 4
     S.mam1.gr, S.mam1.state = true, "idle"
     add(S.anims, S.mam1)
@@ -343,7 +345,7 @@ local function init_menu()
     S.mam2 = new_ent()
     S.mam2.frames = { RAW_MAMS_IDLE, RAW_MAMS_RUN1, RAW_MAMS_RUN2 }
     S.mam2.x0, S.mam2.y0 = 20, 10
-    S.mam2.d, S.mam2.c = -1, 7
+    S.mam2.d, S.mam2.c = -1, 10
     S.mam2.s, S.mam2.rcr = 0.45, 4
     S.mam2.gr, S.mam2.state = true, "idle"
     add(S.anims, S.mam2)
@@ -351,7 +353,7 @@ local function init_menu()
     S.grub = new_ent()
     S.grub.frames = { RAW_GRUB1, RAW_GRUB2 }
     S.grub.x0, S.grub.y0 = 0, 10
-    S.grub.c, S.grub.fr = 10, 2
+    S.grub.c, S.grub.fr = 7, 2
     S.grub.scale, S.grub.enabled = 0.1, false
     S.grub.t, S.grub.hpm, S.grub.hp = 0, 25, 25
     add(S.anims, S.grub)
@@ -708,7 +710,7 @@ local function update_menu()
                 dy = sin(va) * 2,
                 f = 0.9,
                 t = 10,
-                c = 11,
+                c = 7,
                 type = "line",
                 a = rnd(),
                 dr = rndr(-0.04, 0.04),

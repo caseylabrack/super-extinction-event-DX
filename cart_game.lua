@@ -8,7 +8,7 @@ local Sh = require("shared")
 
 local Cart = {}
 
-local abs, flr, ceil, mid, sgn, max = M.abs, M.flr, M.ceil, M.mid, M.sgn, M.max
+local abs, flr, ceil, mid, sgn, min, max = M.abs, M.flr, M.ceil, M.mid, M.sgn, M.min, M.max
 local cos, sin, atan2 = M.cos, M.sin, M.atan2
 local rnd, add, del, deli, all, split, tonum = M.rnd, M.add, M.del, M.deli, M.all, M.split, M.tonum
 
@@ -113,7 +113,7 @@ local function spawngrubs()
     grub.state = "rising"
     grub.m = 26
     grub.t = 0
-    grub.c = 10
+    grub.c = 7
     grub.hpm = 20
     grub.hp = grub.hpm
     add(S.gbs, grub)
@@ -242,6 +242,7 @@ end
 
 local function playerdied(id)
     if S.chal == BRONTO then S.streak = 0 end
+    if S.chal == MAMMAL then S.pstreaks[id] = 0 end
     local p = S.ps[id]
     p.enabled = false
     S.pdeads[id].enabled = true
@@ -282,6 +283,12 @@ local function reinit()
     S.rscore = 0
     S.nscore = 0
     S.streak = 0
+    S.pstreaks = { 0, 0 }
+    S.pscores = { {}, {} }
+    S.ptotals = { 0, 0 }
+    S.prscores = { 0, 0 }
+    S.m_queue = {}
+    S.mvp_shown = false
     S.shake = 0
     S.gameover = false
     S.lethalroids = false
@@ -295,6 +302,7 @@ local function reinit()
     S.vs = {}
     S.ss = {}
     S.rs = {}
+    S.last_roid_angles = {}
     S.gbs = {}
     S.fs = {}
     S.fs_t = 0
@@ -333,6 +341,7 @@ local function reinit()
     for i = 1, 2 do
         add(S.pdeads, {
             x = 0, y = S.ps[i].tm * (i == 1 and -1 or 1),
+            -- r = (i == 1 and 0 or 0.5), c = S.ps[i].c,
             r = (i == 1 and 0 or 0.5), c = S.ps[i].c,
             t = 0, enabled = false, fr = 1, frames = {},
         })
@@ -397,8 +406,17 @@ local function reinit()
     if S.chal == MAMMAL then
         S.ps[1].frames = { mams_idle, mams_run1, mams_run2 }
         S.ps[2].frames = { mams_idle, mams_run1, mams_run2 }
+        S.ps[1].c, S.ps[2].c = 3, 10
+        S.pdeads[1].c, S.pdeads[2].c = 3, 10
         S.ps[1].rcr, S.ps[2].rcr = 4, 4
         S.ps[2].enabled = true
+        local a1, a2 = 0.25 + 1 / 12, 0.25 - 1 / 12
+        S.ps[1].x, S.ps[1].y = cos(a1) * S.ps[1].tm, sin(a1) * S.ps[1].tm
+        S.ps[1].r, S.ps[1].d = a1 + 0.75, 1
+        S.ps[2].x, S.ps[2].y = cos(a2) * S.ps[2].tm, sin(a2) * S.ps[2].tm
+        S.ps[2].r, S.ps[2].d = a2 + 0.75, -1
+        S.pdeads[1].x, S.pdeads[1].y, S.pdeads[1].r, S.pdeads[1].d = S.ps[1].x, S.ps[1].y, S.ps[1].r, S.ps[1].d
+        S.pdeads[2].x, S.pdeads[2].y, S.pdeads[2].r, S.pdeads[2].d = S.ps[2].x, S.ps[2].y, S.ps[2].r, S.ps[2].d
         spawntrex()
         spawngrubs()
     end
@@ -471,11 +489,25 @@ function Cart.update()
         S.score = 0
         S.rscore = 0
         S.nscore = #S.scores
-        for sc in all(S.scores) do
-            S.score = S.score + sc
-        end
-        if S.chal == SPINO and S.ps[1].cf then
-            S.score = #S.ps[1].cf
+        if S.chal == MAMMAL then
+            S.ptotals = { 0, 0 }
+            S.prscores = { 0, 0 }
+            S.m_queue = {}
+            S.mvp_shown = false
+            for pid = 1, 2 do
+                for sc in all(S.pscores[pid]) do
+                    S.ptotals[pid] = S.ptotals[pid] + sc
+                    add(S.m_queue, { sc = sc, pid = pid })
+                end
+            end
+            S.score = S.ptotals[1] + S.ptotals[2]
+        else
+            for sc in all(S.scores) do
+                S.score = S.score + sc
+            end
+            if S.chal == SPINO and S.ps[1].cf then
+                S.score = #S.ps[1].cf
+            end
         end
         if S.score > S.oldhs then
             dset(S.chal + S.mode * 10, S.score)
@@ -483,6 +515,7 @@ function Cart.update()
 
         for pdead in all(S.pdeads) do
             pdead.enabled = false
+            pdead.t = 0
         end
 
         local todestroy = tconcat(
@@ -775,25 +808,31 @@ function Cart.update()
             gb.da = gb.d * 0.001
         end
 
-        local wastouched = false
+        local toucher = nil
+        local best_d = 0.05
         if gb.state == "crawling" then
             for p in all(S.ps) do
                 if p.enabled then
                     local pa = atan2(p.x, p.y)
-                    if abs(sad(pa, gb.a)) < 0.05 then
-                        wastouched = true
+                    local d = abs(sad(pa, gb.a))
+                    if d < best_d then
+                        best_d = d
+                        toucher = p
                     end
                 end
             end
         end
-        if wastouched then
+        if toucher then
             gb.hp = gb.hp - 1
             gb.da = 0
             local lp = {}
             lp.x, lp.y = gpos(gb)
             lp.t = 10
-            lp.c = 11
-            lp.type = "point"
+            lp.c = gb.c
+            lp.type = "line"
+            lp.a = rnd()
+            lp.dr = rndr(-0.04, 0.04)
+            lp.d = rndr(0.7, 1.4)
             addchild(S.e, lp)
             lp.dx = cos(gb.a + rndr(-0.1, 0.1)) * 2
             lp.dy = sin(gb.a + rndr(-0.1, 0.1)) * 2
@@ -805,16 +844,19 @@ function Cart.update()
             gb.m = 23
             gb.t = 0
             gb.hp = gb.hpm
-            S.streak = S.streak + 1
-            add(S.scores, S.streak)
+            local pid = toucher and toucher.id or 1
+            S.pstreaks[pid] = S.pstreaks[pid] + 1
+            local pts = S.pstreaks[pid]
+            add(S.pscores[pid], pts)
+            add(S.scores, pts)
 
             local gx, gy = gpos(gb)
             local ga = atan2(gx, gy)
             add(S.parts, {
                 x = gx + cos(ga) * 20, y = gy + sin(ga) * 20,
-                t = 30, c = gb.c,
+                t = 30, c = S.ps[pid].c,
                 dx = cos(ga) * 2, dy = sin(ga) * 2,
-                f = 0.8, type = "text", label = "+" .. S.streak,
+                f = 0.8, type = "text", label = "+" .. pts,
             })
         end
         if gb.state == "cooling" and gb.t > 30 then
@@ -829,7 +871,14 @@ function Cart.update()
 
     -- Asteroids
     if S.t % 10 == 0 then
+        local margin = 15 / 360
         local a = rnd()
+        while (S.last_roid_angles[1] and abs(sad(a, S.last_roid_angles[1])) < margin)
+           or (S.last_roid_angles[2] and abs(sad(a, S.last_roid_angles[2])) < margin) do
+            a = rnd()
+        end
+        S.last_roid_angles[2] = S.last_roid_angles[1]
+        S.last_roid_angles[1] = a
         add(S.rs, {
             x = cos(a) * 70, y = sin(a) * 70,
             dx = cos(a + 0.5), dy = sin(a + 0.5),
@@ -1010,13 +1059,13 @@ function Cart.update()
                 local op = (p.id == 1) and S.ps[2] or S.ps[1]
                 local opx, opy = gpos(op)
                 local diff = sad(pda, atan2(opx, opy))
-                if anykey(p.id) and abs(diff) > 0.075 then
+                if anykey(p.id) and (not op.enabled or abs(diff) > 0.075) then
                     p.enabled = true
                     p.parent = nil
-                    p.x, p.y, p.da = 0, pdead.y, 0
+                    p.x, p.y, p.da = pdead.x, pdead.y, 0
                     p.dx, p.dy, p.dm, p.gr = 0, 0, 0, true
                     p.m = p.tm
-                    p.d = 1
+                    p.d = pdead.d or 1
                     addchild(S.e, p)
                     pdead.enabled = false
                     pdead.t = 0
@@ -1188,8 +1237,12 @@ function Cart.draw()
             render_ent(p)
         else
             local pdead = S.pdeads[p.id]
-            if pdead.t > 60 and S.t % 12 < 6 then
+            if pdead.enabled and pdead.t > 60 and S.t % 12 < 6 then
                 render_ent(pdead)
+                if S.chal == MAMMAL then
+                    local pda = atan2(pdead.x, pdead.y)
+                    cprint("p" .. p.id, cos(pda) * 44, sin(pda) * 44 - 2.5, pdead.c)
+                end
             end
         end
     end
@@ -1242,12 +1295,52 @@ function Cart.draw()
         local endline = max(S.score, max(S.oldhs, rexgoals[S.chal]))
 
         local rpct = mid(0, S.e_t / 30, 1)
-        circ(0, 0, 128 - 65 * rpct, 2)
+        local rad = 128 - 65 * rpct
+        local rot = -S.e_t / 360
+        local go_poly = {}
+        for i = 0, 19 do
+            local a = i / 20 + rot
+            add(go_poly, cos(a) * rad)
+            add(go_poly, sin(a) * rad)
+        end
+        renderpoly(go_poly, 2)
 
         if S.e_t > 60 then
             texttick(S.gtxt)
 
-            if #S.scores > 0 and S.e_t % 4 == 0 then
+            if S.chal == MAMMAL then
+                if #S.m_queue > 0 and S.e_t % 4 == 0 then
+                    local item = deli(S.m_queue, 1)
+                    local sc, pid = item.sc, item.pid
+                    S.prscores[pid] = S.prscores[pid] + sc
+                    S.rscore = S.prscores[1] + S.prscores[2]
+                    if sc > 0 then sfx(32) else sfx(33) end
+
+                    add(S.parts, {
+                        x = -34 + 68 * (S.rscore / endline),
+                        y = y,
+                        t = 30, c = S.ps[pid].c,
+                        dx = rndr(-1.5, -0.5), dy = rndr(-2, 2),
+                        f = 0.8, type = "text",
+                        label = "+" .. sc,
+                    })
+                end
+                if #S.m_queue == 0 and not S.mvp_shown then
+                    S.mvp_shown = true
+                    local mvptxt, mvpcol
+                    if S.ptotals[1] > S.ptotals[2] then
+                        mvptxt = "mvp: player 1 (" .. S.ptotals[1] .. ")"
+                        mvpcol = S.ps[1].c
+                    elseif S.ptotals[2] > S.ptotals[1] then
+                        mvptxt = "mvp: player 2 (" .. S.ptotals[2] .. ")"
+                        mvpcol = S.ps[2].c
+                    else
+                        mvptxt = "tie! (" .. S.ptotals[1] .. ")"
+                        mvpcol = 6
+                    end
+                    add(S.gtxt, cvstring(mvptxt, 0, y - 36, mvpcol, 1, true))
+                end
+            elseif #S.scores > 0 and S.e_t % 4 == 0 then
                 local sc = deli(S.scores, 1)
                 S.rscore = S.rscore + sc
                 if sc > 0 then sfx(32) else sfx(33) end
@@ -1269,23 +1362,47 @@ function Cart.draw()
             local mr = 1.5
             local scorep = S.rscore / endline
             local endpoint = -34 + 68 * scorep
+            local split_x = (S.chal == MAMMAL) and (-34 + 68 * (S.prscores[1] / endline)) or nil
+            local old_xs = {}
             local diamond_xs = { endpoint }
+            if split_x then
+                add(diamond_xs, split_x)
+            end
             for os in all(S.oldscores) do
-                add(diamond_xs, -34 + 68 * (os / endline))
+                local osx = -34 + 68 * (os / endline)
+                add(old_xs, osx)
+                add(diamond_xs, osx)
             end
             -- Track (unfilled portion to the right of the score diamond, avoiding all diamonds)
             draw_bar_avoiding(endpoint + mr, 34, y, 5, diamond_xs, mr)
-            -- Score line (up to the leftmost vertex of the score diamond)
-            if endpoint - mr > -34 then
-                line(-34, y, endpoint - mr, y, 10)
+            if S.chal == MAMMAL then
+                -- 2P: gray old score diamonds above track, beneath current score lines & diamonds
+                for osx in all(old_xs) do
+                    renderpoly({ osx, y - mr, osx + mr, y, osx, y + mr, osx - mr, y }, 5)
+                end
+                if split_x - mr > -34 then
+                    line(-34, y, split_x - mr, y, S.ps[1].c)
+                end
+                if endpoint - mr > split_x + mr then
+                    line(split_x + mr, y, endpoint - mr, y, S.ps[2].c)
+                end
+                if S.prscores[2] > 0 then
+                    renderpoly({ split_x, y - mr, split_x + mr, y, split_x, y + mr, split_x - mr, y }, S.ps[1].c)
+                    renderpoly({ endpoint, y - mr, endpoint + mr, y, endpoint, y + mr, endpoint - mr, y }, S.ps[2].c)
+                else
+                    renderpoly({ endpoint, y - mr, endpoint + mr, y, endpoint, y + mr, endpoint - mr, y }, S.ps[2].c)
+                    renderpoly({ split_x, y - mr, split_x + mr, y, split_x, y + mr, split_x - mr, y }, S.ps[1].c)
+                end
+            else
+                -- 1P: score line, then darker green old score diamonds, then current score diamond
+                if endpoint - mr > -34 then
+                    line(-34, y, endpoint - mr, y, 10)
+                end
+                for osx in all(old_xs) do
+                    renderpoly({ osx, y - mr, osx + mr, y, osx, y + mr, osx - mr, y }, 11)
+                end
+                renderpoly({ endpoint, y - mr, endpoint + mr, y, endpoint, y + mr, endpoint - mr, y }, 10)
             end
-
-            -- Old score diamonds underneath, current score diamond on top
-            for i = 2, #diamond_xs do
-                local osx = diamond_xs[i]
-                renderpoly({ osx, y - mr, osx + mr, y, osx, y + mr, osx - mr, y }, 11)
-            end
-            renderpoly({ endpoint, y - mr, endpoint + mr, y, endpoint, y + mr, endpoint - mr, y }, 10)
 
             local col = 6
             if S.score > S.oldhs then
@@ -1296,16 +1413,20 @@ function Cart.draw()
             end
             if S.oldhs > 0 then
                 local hspct = S.oldhs / endline
-                local hsmark = -34 + 68 * hspct - 1
-                spr(16, hsmark, y + 3)
+                local hsx = -34 + 68 * hspct
+                -- Upward vector caret below the bar pointing at the previous best
+                color(col)
+                line(hsx - 1.5, y + 4.5, hsx, y + 3)
+                line(hsx + 1.5, y + 4.5)
                 if S.e_t == 61 then
-                    add(S.gtxt, cvstring("best", flr(hsmark + 2), y - 3, col, 1, true))
+                    add(S.gtxt, cvstring("best", flr(hsx + 1), y - 3, col, 1, true))
                 end
             end
 
             local goals = (S.mode == NORMAL) and rexgoals or diamgoals
             local goalpct = goals[S.chal] / endline
-            local goalcr = translate(S.mode == NORMAL and crownpts or diampts, 34 - 68 * goalpct, y + 8)
+            local goalx = -34 + 68 * goalpct
+            local goalcr = translate(S.mode == NORMAL and crownpts or diampts, -goalx, y + 8)
             local gcol = 6
             if S.score >= goals[S.chal] then
                 if S.e_t % 6 == 0 then gcol = 9 end
@@ -1319,7 +1440,10 @@ function Cart.draw()
             end
 
             renderpoly(goalcr, gcol)
-            spr(16, -34 + 68 * goalpct - 1, y - 10, 1, 1, false, true)
+            -- Downward vector caret above the bar pointing at the goal
+            color(gcol)
+            line(goalx - 1.5, y - 4.5, goalx, y - 3)
+            line(goalx + 1.5, y - 4.5)
 
             if S.e_t == 120 then
                 add(S.gtxt, cvstring("arrow keys to play again", 0, 28, 2, 1))

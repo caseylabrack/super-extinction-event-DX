@@ -29,10 +29,11 @@ $WinZip     = Join-Path $DistDir "$AppName-win64.zip"
 if (Test-Path $DistDir) { Remove-Item $DistDir -Recurse -Force }
 New-Item -ItemType Directory -Path $StageDir, $WinDir | Out-Null
 
-# Collect game files (excluding dev/git/build metadata)
+# Collect game files (excluding dev/git/build metadata and dev-only overlays)
 $ExcludeNames = @(
     ".git", ".vscode", "dist",
-    ".gitignore", ".luarc.json", "build.ps1"
+    ".gitignore", ".luarc.json", "build.ps1",
+    "glow_dev_ui.lua", "perf_hud.lua", "build_config.lua"
 )
 
 Get-ChildItem -Path $ProjectDir -Force | Where-Object {
@@ -40,6 +41,11 @@ Get-ChildItem -Path $ProjectDir -Force | Where-Object {
 } | ForEach-Object {
     Copy-Item -Path $_.FullName -Destination $StageDir -Recurse -Force
 }
+
+# Generate release build configuration (disables performance & glow dev controls)
+$BuildConfigPath = Join-Path $StageDir "build_config.lua"
+$Utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+[System.IO.File]::WriteAllText($BuildConfigPath, "return { release = true }`n", $Utf8NoBom)
 
 # 1. Create .love archive (main.lua at archive root)
 $TempZip = Join-Path $DistDir "$AppName.zip"
@@ -71,7 +77,7 @@ if (Test-Path $LicensePath) {
 Compress-Archive -Path $WinDir -DestinationPath $WinZip -CompressionLevel Optimal
 
 Write-Host ""
-Write-Host "Build complete!" -ForegroundColor Green
+Write-Host "Build complete! (release mode: perf & glow controls disabled)" -ForegroundColor Green
 Write-Host "  .love archive : $LoveFile"
 Write-Host "  Windows folder: $WinDir"
 Write-Host "  Windows zip   : $WinZip"

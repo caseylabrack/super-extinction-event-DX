@@ -1,10 +1,34 @@
 --fix munch particles position in gameplay
 --upload the repo
-
+--final score circle -> poly
+--grub munch particles -> lines
+--difficulty
+--menu enter sound
+--2player crown offset
+--2player spawn position
+--restrict the crown movement to x-axis
+--handle music pitch shifting in 2player
+--volume slider
+--2 player cinematics
+--joystick in pause menu
+--smooth out extinction word snap
+--test html export?
+--fix: p1/p2 text respawn doesn't go away at finale 
+--conf file
+----roids tune
+----trex tune
+----player tune
 
 ideas:
---sudden death mode?
-----keep scoring indefinitely, next death ends the round
-----diamond mode? no big one?
+--diamond mode?
+----when the big arrives, it doesn't hit 
+----enter sudden death mode
+----game continues indefinitelty until your next death
+----music is paused. maybe some kind of heart beat plays (tempo primo part from same song?)
+----then gameover animation continues as normal
 --win at coop?
 ----breakdown final score by who scored most
+----mvp: player 2 (42 pts)
+----per mammals score mult?
+--avoid clumping of roids?
+----roid has to be minimum angle difference from previous roid or two
