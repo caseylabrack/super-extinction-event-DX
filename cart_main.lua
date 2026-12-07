@@ -288,6 +288,14 @@ local function init_menu()
     S.bronto.s, S.bronto.rcr = 0.25, 8
     add(S.anims, S.bronto)
 
+    S.bronto_crown = {
+        x = 0, y = 0, r = 0, enabled = S.ru[0] and true or false,
+        fr = 1, frames = { RAW_CROWN }, c = 7,
+    }
+    addchild(S.bronto, S.bronto_crown)
+    S.bronto_crown.x = -2
+    S.bronto_crown.y = -20
+
     S.tree = new_ent()
     S.tree.frames = { RAW_TREEPTS }
     S.tree.c, S.tree.t = 10, 0
@@ -311,6 +319,14 @@ local function init_menu()
     add(S.anims, S.ovi)
     add(S.anims, S.egg)
 
+    S.ovi_crown = {
+        x = 0, y = 0, r = 0, enabled = S.ru[1] and true or false,
+        fr = 1, frames = { RAW_CROWN }, c = 7,
+    }
+    addchild(S.ovi, S.ovi_crown)
+    S.ovi_crown.x = 7
+    S.ovi_crown.y = -17
+
     S.ptero = new_ent()
     S.ptero.frames = { RAW_PTEROPTS1, RAW_PTEROPTS2 }
     S.ptero.x0, S.ptero.y0 = S.bwps[1], -20
@@ -330,6 +346,13 @@ local function init_menu()
     S.spino.jaw = new_ent()
     addchild(S.spino, S.spino.jaw)
     S.spino.jaw.x, S.spino.jaw.y = 0, -12
+    S.spino_crown = {
+        x = 0, y = 0, r = 0, enabled = S.ru[2] and true or false,
+        fr = 1, frames = { RAW_CROWN }, c = 7,
+    }
+    addchild(S.spino.jaw, S.spino_crown)
+    S.spino_crown.x = 1
+    S.spino_crown.y = -4
     S.sfs = {}
     S.sfish_t = 0
     add(S.anims, S.spino)
@@ -342,6 +365,14 @@ local function init_menu()
     S.mam1.gr, S.mam1.state = true, "idle"
     add(S.anims, S.mam1)
 
+    S.mam1_crown = {
+        x = 0, y = 0, r = 0, enabled = S.ru[3] and true or false,
+        fr = 1, frames = { RAW_CROWN }, c = 7,
+    }
+    addchild(S.mam1, S.mam1_crown)
+    S.mam1_crown.x = 0
+    S.mam1_crown.y = -12
+
     S.mam2 = new_ent()
     S.mam2.frames = { RAW_MAMS_IDLE, RAW_MAMS_RUN1, RAW_MAMS_RUN2 }
     S.mam2.x0, S.mam2.y0 = 20, 10
@@ -350,12 +381,20 @@ local function init_menu()
     S.mam2.gr, S.mam2.state = true, "idle"
     add(S.anims, S.mam2)
 
+    S.mam2_crown = {
+        x = 0, y = 0, r = 0, enabled = S.ru[3] and true or false,
+        fr = 1, frames = { RAW_CROWN }, c = 7,
+    }
+    addchild(S.mam2, S.mam2_crown)
+    S.mam2_crown.x = 0
+    S.mam2_crown.y = -12
+
     S.grub = new_ent()
     S.grub.frames = { RAW_GRUB1, RAW_GRUB2 }
     S.grub.x0, S.grub.y0 = 0, 10
     S.grub.c, S.grub.fr = 7, 2
     S.grub.scale, S.grub.enabled = 0.1, false
-    S.grub.t, S.grub.hpm, S.grub.hp = 0, 25, 25
+    S.grub.t, S.grub.hpm, S.grub.hp = 0, 40, 40
     add(S.anims, S.grub)
 
     S.mphase = "pause"
@@ -453,6 +492,13 @@ local function update_menu()
             star.y = star.y + dpct * 10
         end
     end
+
+    -- Sync Rex Mode unlock crowns
+    S.bronto_crown.enabled = S.ru[0] and true or false
+    S.ovi_crown.enabled = S.ru[1] and true or false
+    S.spino_crown.enabled = S.ru[2] and true or false
+    S.mam1_crown.enabled = S.ru[3] and true or false
+    S.mam2_crown.enabled = S.ru[3] and true or false
 
     -- Bronto preview animation
     if S.yidx == 1 and S.idxs[1] == 0 and S.idxs[0] == 0 then
@@ -966,7 +1012,7 @@ local function update_menu()
         resetphis()
     end
 
-    if btn(UP) and not S.moving and S.t > S.introd then
+    if btnp(UP) and not S.moving and S.t > S.introd then
         if S.yidx > 0 then
             S.moving = true
             S.movetype = "y"
@@ -1113,7 +1159,9 @@ local function draw_menu()
     if is1p then
         render_ent_sph(S.tree)
         render_ent_sph(S.ovi)
+        render_ent_sph(S.ovi_crown)
         render_ent_sph(S.spino)
+        render_ent_sph(S.spino_crown)
         for f in all(S.spino.cf) do
             render_ent_sph(f)
         end
@@ -1121,12 +1169,15 @@ local function draw_menu()
             render_ent_sph(fish)
         end
         render_ent_sph(S.bronto)
+        render_ent_sph(S.bronto_crown)
         render_ent_sph(S.egg)
         render_ent_sph(S.ptero)
     else
         render_ent_sph(S.grub)
         render_ent_sph(S.mam1)
+        render_ent_sph(S.mam1_crown)
         render_ent_sph(S.mam2)
+        render_ent_sph(S.mam2_crown)
     end
 
     -- Dino carousel frames
@@ -1588,11 +1639,13 @@ local function draw_intro()
             line()
             for pair in all(seg) do
                 local pct = pair.z / 128
-                local str = 172 + pct * 256
+                -- local str = 172 + pct * 256
+                local str = 128 + pct * 256
                 local x, y = zoom(pair)
-                if pair.z < 128 then
+                str = mid(0,str,420)
+                -- if pair.z < 128 then
                     x, y = sphp2(x, y, str)
-                end
+                -- end
                 if pair.t > 0 then
                     line(x, y)
                 end

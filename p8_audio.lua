@@ -213,7 +213,7 @@ local function fast_rand()
 end
 
 -- PICO-8 8 built-in waveforms
-local function sample_wave(inst, phase, phase2, noise_state, freq)
+local function sample_wave(inst, phase, phase2, noise_state, freq, white_noise)
     local t = phase % 1
     if inst == 0 then
         -- Triangle
@@ -242,6 +242,16 @@ local function sample_wave(inst, phase, phase2, noise_state, freq)
             return (1 - abs(16 * t - 12)) * 0.22
         end
     elseif inst == 6 then
+        if white_noise then
+            -- Retro 1-bit LFSR-style white noise: hard +/-1 steps clocked directly at note frequency
+            local step = min(1.0, freq / SAMPLE_RATE)
+            noise_state.acc = noise_state.acc + step
+            if noise_state.acc >= 1.0 then
+                noise_state.acc = noise_state.acc - 1.0
+                noise_state.val = (fast_rand() >= 0) and 1.0 or -1.0
+            end
+            return noise_state.val * 0.85
+        end
         -- Noise (frequency-scaled filtered noise)
         local scale = min(1.0, freq / 880.0)
         noise_state.acc = noise_state.acc + scale
@@ -320,6 +330,7 @@ local function start_channel(c, id, offset, length, is_music)
     ch.phase = 0
     ch.phase2 = 0
     ch.detune_phase = 0
+    ch.noise_acc = 1.0
     local first_note = s.notes[offset]
     ch.prev_pitch = first_note.pitch
     ch.prev_vol = first_note.vol
@@ -508,16 +519,17 @@ local function render_buffer()
                                     local final_vol = vol * svol
                                     local freq = pitch_to_freq(final_pitch)
                                     local s_inst = sn.inst % 8
+                                    local sub_noiz = band(active_flags, 0x02) ~= 0
 
                                     sub_noise.val = ch.sub_noise_val
                                     sub_noise.acc = ch.sub_noise_acc
-                                    local smp = sample_wave(s_inst, ch.sub_phase, ch.sub_phase2, sub_noise, freq)
+                                    local smp = sample_wave(s_inst, ch.sub_phase, ch.sub_phase2, sub_noise, freq, sub_noiz)
                                     ch.sub_noise_val = sub_noise.val
                                     ch.sub_noise_acc = sub_noise.acc
 
                                     -- Optional detune layer from sub-SFX flags (0x08 / 0x10)
                                     if band(active_flags, 0x18) ~= 0 then
-                                        local dsmp = sample_wave(s_inst, ch.detune_phase, ch.sub_phase2, sub_noise, freq)
+                                        local dsmp = sample_wave(s_inst, ch.detune_phase, ch.sub_phase2, sub_noise, freq, sub_noiz)
                                         smp = (smp + 0.55 * dsmp) * 0.72
                                     end
 
@@ -552,14 +564,15 @@ local function render_buffer()
                         else
                             -- Built-in waveform (0..7)
                             local freq = pitch_to_freq(pitch)
+                            local white_noise = band(active_flags, 0x02) ~= 0
                             main_noise.val = ch.noise_val
                             main_noise.acc = ch.noise_acc
-                            local smp = sample_wave(note.inst, ch.phase, ch.phase2, main_noise, freq)
+                            local smp = sample_wave(note.inst, ch.phase, ch.phase2, main_noise, freq, white_noise)
                             ch.noise_val = main_noise.val
                             ch.noise_acc = main_noise.acc
 
                             if band(active_flags, 0x18) ~= 0 then
-                                local dsmp = sample_wave(note.inst, ch.detune_phase, ch.phase2, main_noise, freq)
+                                local dsmp = sample_wave(note.inst, ch.detune_phase, ch.phase2, main_noise, freq, white_noise)
                                 smp = (smp + 0.5 * dsmp) * 0.74
                             end
 

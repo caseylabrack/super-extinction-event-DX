@@ -12,8 +12,8 @@ local rnd, add, split = M.rnd, M.add, M.split
 local band = M.band
 
 -- Progression goals from main.p8 tab 3
-Shared.rexgoals  = { 50, 10, 15, 50 }
-Shared.diamgoals = { 50, 10, 15, 50 }
+Shared.rexgoals  = { 50, 10, 10, 50 }
+Shared.diamgoals = { 50, 10, 10, 50 }
 
 -- =========================================================================
 -- Vector stroke font (from font-util.p8 tab 2)
@@ -285,12 +285,13 @@ function Shared.scale(ps, sx, sy)
 end
 
 function Shared.grote(e)
+    local r = e.r or 0
     local p = e.parent
-    local myrote = e.r or 0
-    if p then
-        return (p.r or 0) + myrote
+    while p do
+        r = r + (p.r or 0)
+        p = p.parent
     end
-    return myrote
+    return r
 end
 
 function Shared.gposr(e)
@@ -303,7 +304,7 @@ function Shared.gposr(e)
         local d = Shared.disto(x * pd, y)
         x = obj.parent.x + cos(a) * d
         y = obj.parent.y + sin(a) * d
-        r = pr + (obj.r or 0)
+        r = r + pr
         obj = obj.parent
     end
     return x, y, r
@@ -325,7 +326,7 @@ end
 function Shared.addchild(parent, child)
     local lx, ly = Shared.global2local(child, parent)
     child.x, child.y = lx, ly
-    child.r = Shared.grote(child) - (parent.r or 0)
+    child.r = Shared.grote(child) - Shared.grote(parent)
     child.parent = parent
 end
 

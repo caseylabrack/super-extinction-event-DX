@@ -182,8 +182,8 @@ function Cart.update()
     if pct == 1 then
         if btn(LEFT) then S.ay = S.ay - 0.01 end
         if btn(RIGHT) then S.ay = S.ay + 0.01 end
-        if btn(UP) then S.ax = S.ax + 0.01 end
-        if btn(DOWN) then S.ax = S.ax - 0.01 end
+        -- if btn(UP) then S.ax = S.ax + 0.01 end
+        -- if btn(DOWN) then S.ax = S.ax - 0.01 end
     end
 
     S.ay = S.ay + 0.0025

@@ -114,7 +114,7 @@ local function spawngrubs()
     grub.m = 26
     grub.t = 0
     grub.c = 7
-    grub.hpm = 20
+    grub.hpm = 40
     grub.hp = grub.hpm
     add(S.gbs, grub)
     addchild(S.e, grub)
@@ -270,7 +270,6 @@ local function playerdied(id)
         end
     end
 
-    musicreset()
     S.ptarget = -24
 end
 
@@ -292,6 +291,7 @@ local function reinit()
     S.shake = 0
     S.gameover = false
     S.lethalroids = false
+    S.pcur = 0
     S.ptarget = 0
 
     musicreset()
@@ -361,7 +361,7 @@ local function reinit()
         }
         addchild(S.ps[i], crown)
         crown.y = -24
-        crown.x = 7
+        crown.x = 6
         add(S.crs, crown)
     end
 
@@ -417,6 +417,10 @@ local function reinit()
         S.ps[2].r, S.ps[2].d = a2 + 0.75, -1
         S.pdeads[1].x, S.pdeads[1].y, S.pdeads[1].r, S.pdeads[1].d = S.ps[1].x, S.ps[1].y, S.ps[1].r, S.ps[1].d
         S.pdeads[2].x, S.pdeads[2].y, S.pdeads[2].r, S.pdeads[2].d = S.ps[2].x, S.ps[2].y, S.ps[2].r, S.ps[2].d
+        S.crs[1].y = -12
+        S.crs[1].x = 0
+        S.crs[2].y = -12
+        S.crs[2].x = 0
         spawntrex()
         spawngrubs()
     end
@@ -447,9 +451,12 @@ end
 
 function Cart.update()
     -- Dynamic pitch shift
-    if abs(S.ptarget) > 0 then
-        song_pitch(sgn(S.ptarget))
-        S.ptarget = S.ptarget + sgn(S.ptarget) * -1
+    if S.pcur ~= S.ptarget then
+        S.pcur = S.pcur + sgn(S.ptarget - S.pcur)
+        musicreset()
+        if S.pcur ~= 0 then
+            song_pitch(S.pcur)
+        end
     end
 
     local note = astat(50)
@@ -1069,9 +1076,9 @@ function Cart.update()
                     addchild(S.e, p)
                     pdead.enabled = false
                     pdead.t = 0
-                    musicreset()
-                    song_pitch(-24)
-                    S.ptarget = 24
+                    if S.chal ~= MAMMAL or (S.ps[1].enabled and S.ps[2].enabled) then
+                        S.ptarget = 0
+                    end
                     if S.mode == REXMODE then S.crs[p.id].enabled = true end
                 end
             end

@@ -30,6 +30,10 @@ local load_gen = 0
 -- PICO-8 style pause menu state
 local paused = false
 local menu_idx = 1
+local joy_menu_dir = 0
+local joy_menu_timer = 0
+local JOY_REPEAT_DELAY = 0.35
+local JOY_REPEAT_RATE  = 0.12
 
 local function render_game_frame()
     if not active_cart then return end
@@ -103,6 +107,8 @@ local function set_paused(p)
     if paused == p then return end
     paused = p
     Audio.setPaused(paused)
+    joy_menu_dir = 0
+    joy_menu_timer = 0
     if paused then
         menu_idx = 1
     else
@@ -168,6 +174,30 @@ local function build_menu_entries()
         end,
     }
     return entries
+end
+
+local function move_pause_menu(delta)
+    local entries = build_menu_entries()
+    menu_idx = menu_idx + delta
+    if menu_idx < 1 then
+        menu_idx = #entries
+    elseif menu_idx > #entries then
+        menu_idx = 1
+    end
+end
+
+local function poll_pause_joystick_dir()
+    if not love.joystick then return 0 end
+    local joysticks = love.joystick.getJoysticks()
+    for i = 1, #joysticks do
+        local js = joysticks[i]
+        if js and js:isConnected() then
+            local ay = js:isGamepad() and (js:getGamepadAxis("lefty") or 0) or (js:getAxis(2) or 0)
+            if ay < -0.5 then return -1 end
+            if ay > 0.5 then return 1 end
+        end
+    end
+    return 0
 end
 
 local function draw_pause_overlay()
@@ -259,14 +289,12 @@ function love.keypressed(key, scancode, isrepeat)
     end
 
     if paused then
-        local entries = build_menu_entries()
         if key == "up" or key == "w" then
-            menu_idx = menu_idx - 1
-            if menu_idx < 1 then menu_idx = #entries end
+            move_pause_menu(-1)
         elseif key == "down" or key == "s" then
-            menu_idx = menu_idx + 1
-            if menu_idx > #entries then menu_idx = 1 end
+            move_pause_menu(1)
         elseif not isrepeat and (key == "return" or key == "space" or key == "z" or key == "x" or key == "c" or key == "v" or key == "left" or key == "right") then
+            local entries = build_menu_entries()
             if entries[menu_idx] and entries[menu_idx].action then
                 entries[menu_idx].action()
             end
@@ -292,17 +320,25 @@ function love.gamepadpressed(_, button)
         return
     end
     if paused then
-        local entries = build_menu_entries()
         if button == "dpup" then
-            menu_idx = menu_idx - 1
-            if menu_idx < 1 then menu_idx = #entries end
+            move_pause_menu(-1)
         elseif button == "dpdown" then
-            menu_idx = menu_idx + 1
-            if menu_idx > #entries then menu_idx = 1 end
+            move_pause_menu(1)
         elseif button == "a" or button == "b" or button == "x" or button == "y" then
+            local entries = build_menu_entries()
             if entries[menu_idx] and entries[menu_idx].action then
                 entries[menu_idx].action()
             end
+        end
+    end
+end
+
+function love.joystickpressed(js, button)
+    if js:isGamepad() then return end
+    if paused and (button == 1 or button == 2) then
+        local entries = build_menu_entries()
+        if entries[menu_idx] and entries[menu_idx].action then
+            entries[menu_idx].action()
         end
     end
 end
@@ -315,6 +351,21 @@ function love.update(dt)
     if GlowUI then GlowUI.update(dt) end
 
     if paused then
+        local dir = poll_pause_joystick_dir()
+        if dir == 0 then
+            joy_menu_dir = 0
+            joy_menu_timer = 0
+        elseif dir ~= joy_menu_dir then
+            joy_menu_dir = dir
+            joy_menu_timer = JOY_REPEAT_DELAY
+            move_pause_menu(dir)
+        else
+            joy_menu_timer = joy_menu_timer - dt
+            if joy_menu_timer <= 0 then
+                joy_menu_timer = JOY_REPEAT_RATE
+                move_pause_menu(dir)
+            end
+        end
         return
     end
 
