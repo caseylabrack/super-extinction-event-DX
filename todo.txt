@@ -1,11 +1,9 @@
---fix leaf munch particles position in gameplay
+--introductory sfx and flashing couple seconds, like DB
+--letter G has too much detail
+--oviraptor needs to run a little faster in menu animation
 --tweak the rexgoals difficulty
---2player crown offset
---2player spawn position
---volume slider
+--volume slider?
 --2 player cinematics
---joystick in pause menu
---smooth out extinction word snap
 --test html export?
 --conf file
 ----roids tune

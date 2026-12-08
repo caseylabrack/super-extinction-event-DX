@@ -1108,8 +1108,8 @@ function Cart.update()
                         lp.d = rndr(0.7, 1.3)
                         addchild(S.e, lp)
                         local pa = atan2(p.x, p.y)
-                        lp.x = lp.x + cos(pa) * 12 + cos(pa + 0.25) * 10 * p.d * -1
-                        lp.y = lp.y + sin(pa) * 12 + sin(pa + 0.25) * 10 * p.d * -1
+                        lp.x = lp.x + cos(pa) * 16 + cos(pa + 0.25) * 10 * p.d * -1
+                        lp.y = lp.y + sin(pa) * 16 + sin(pa + 0.25) * 10 * p.d * -1
                         lp.dx = rndr(-2, 2)
                         lp.dy = rndr(-2, 2)
                         lp.f = 0.8

@@ -92,7 +92,7 @@ end
 local function connect(i, j, pts)
     local a = pts[i]
     local b = pts[j]
-    line(a.x, a.y, b.x, b.y, rnd({ 7, 7, 7, 7, 8, 10 }))
+    line(a.x, a.y, b.x, b.y, rnd({ 6, 6, 7, 7, 7, 12 }))
 end
 
 function Cart.init(host_api)

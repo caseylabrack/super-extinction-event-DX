@@ -27,7 +27,8 @@ local translate, scale, gpos, addchild, renderpoly, pushtransforms, render_ent =
 local easeoutcubic = Sh.easeoutcubic
 local rexgoals, diamgoals = Sh.rexgoals, Sh.diamgoals
 
-local EXT_PAL = split("129,130,14,132,133,134,135,136,137,138,139,140,141,142,143,0")
+-- local EXT_PAL = split("129,130,14,132,133,134,135,136,137,138,139,140,141,142,143,0")
+local EXT_PAL = split("7,130,14,132,133,134,135,136,137,138,139,140,141,142,143,0")
 
 -- Raw vector artwork tables
 local RAW_BRONTO_IDLE = split("-4.32,-4.1,-8.39,-3.08,-2.28,-10.2,1.79,-10.2,3.82,-20.38,7.89,-20.38,7.89,-17.32,5.86,-17.32,4.84,-9.18,4.33,-1.04,2.81,-1.3,1.79,-4.1,-1.26,-4.1,-1.77,-1.04,-3.3,-0.79")
@@ -53,7 +54,7 @@ local RAW_MAMS_RUN1          = split("-3.3,-3.4,-1.8,-4.4,1.1,-4.7,2.6,-5.8,4.8,
 local RAW_MAMS_RUN2          = split("-3.3,-3.4,-1.8,-4.4,1.1,-4.7,2.6,-5.8,4.8,-2.8,1.7,-2.7,2.4,-0.8,-0.2,-2.2,-2.8,-0.6,-2.7,-2.3,-6.4,-2.4")
 local RAW_GRUB1              = split("-3,0,-3,-2,0,-4,3,-2,3,0,0,-2")
 local RAW_GRUB2              = split("-3,0,-3,-2,0,-2,3,-2,3,0,0,0")
-local RAW_TIARA              = split("8.3,-57.3,6.3,-55.3,10.2,-50.4,7.3,-48.4,11.3,-49.4,15.2,-48.4,12.4,-50.4,16.3,-55.3,14.3,-57.3")
+local RAW_TIARA              = split("-3,-6.8,-5,-4.8,-1.1,0,-3.9,-1,-3.1,1.2,3,1.2,3.9,-1,1.1,0,5,-4.8,3,-6.8")
 local RAW_CROWN              = split("-4,-4,-2,-2,0,-4,2,-2,4,-4,4,2,-4,2,-4,-4")
 
 local earth_poly = {}
@@ -289,8 +290,8 @@ local function init_menu()
     add(S.anims, S.bronto)
 
     S.bronto_crown = {
-        x = 0, y = 0, r = 0, enabled = S.ru[0] and true or false,
-        fr = 1, frames = { RAW_CROWN }, c = 7,
+        x = 0, y = 0, r = 0, enabled = (S.du[0] or S.ru[0]) and true or false,
+        fr = S.du[0] and 2 or 1, frames = { RAW_CROWN, RAW_TIARA }, c = 7,
     }
     addchild(S.bronto, S.bronto_crown)
     S.bronto_crown.x = -2
@@ -320,8 +321,8 @@ local function init_menu()
     add(S.anims, S.egg)
 
     S.ovi_crown = {
-        x = 0, y = 0, r = 0, enabled = S.ru[1] and true or false,
-        fr = 1, frames = { RAW_CROWN }, c = 7,
+        x = 0, y = 0, r = 0, enabled = (S.du[1] or S.ru[1]) and true or false,
+        fr = S.du[1] and 2 or 1, frames = { RAW_CROWN, RAW_TIARA }, c = 7,
     }
     addchild(S.ovi, S.ovi_crown)
     S.ovi_crown.x = 7
@@ -347,8 +348,8 @@ local function init_menu()
     addchild(S.spino, S.spino.jaw)
     S.spino.jaw.x, S.spino.jaw.y = 0, -12
     S.spino_crown = {
-        x = 0, y = 0, r = 0, enabled = S.ru[2] and true or false,
-        fr = 1, frames = { RAW_CROWN }, c = 7,
+        x = 0, y = 0, r = 0, enabled = (S.du[2] or S.ru[2]) and true or false,
+        fr = S.du[2] and 2 or 1, frames = { RAW_CROWN, RAW_TIARA }, c = 7,
     }
     addchild(S.spino.jaw, S.spino_crown)
     S.spino_crown.x = 1
@@ -366,8 +367,8 @@ local function init_menu()
     add(S.anims, S.mam1)
 
     S.mam1_crown = {
-        x = 0, y = 0, r = 0, enabled = S.ru[3] and true or false,
-        fr = 1, frames = { RAW_CROWN }, c = 7,
+        x = 0, y = 0, r = 0, enabled = (S.du[3] or S.ru[3]) and true or false,
+        fr = S.du[3] and 2 or 1, frames = { RAW_CROWN, RAW_TIARA }, c = 7,
     }
     addchild(S.mam1, S.mam1_crown)
     S.mam1_crown.x = 0
@@ -382,8 +383,8 @@ local function init_menu()
     add(S.anims, S.mam2)
 
     S.mam2_crown = {
-        x = 0, y = 0, r = 0, enabled = S.ru[3] and true or false,
-        fr = 1, frames = { RAW_CROWN }, c = 7,
+        x = 0, y = 0, r = 0, enabled = (S.du[3] or S.ru[3]) and true or false,
+        fr = S.du[3] and 2 or 1, frames = { RAW_CROWN, RAW_TIARA }, c = 7,
     }
     addchild(S.mam2, S.mam2_crown)
     S.mam2_crown.x = 0
@@ -477,6 +478,15 @@ local function init_menu()
     sfx(20)
 end
 
+local function sync_headgear(ent, idx)
+    local has_diam = S.du[idx] and true or false
+    local has_rex  = S.ru[idx] and true or false
+    ent.enabled = has_diam or has_rex
+    ent.fr = has_diam and 2 or 1
+    -- ent.c = has_diam and 6 or 7
+    ent.c = has_diam and rnd({ 1, 1, 1, 1, 1, 1, }) or 7
+end
+
 local function update_menu()
     S.t = S.t + 1
 
@@ -493,12 +503,12 @@ local function update_menu()
         end
     end
 
-    -- Sync Rex Mode unlock crowns
-    S.bronto_crown.enabled = S.ru[0] and true or false
-    S.ovi_crown.enabled = S.ru[1] and true or false
-    S.spino_crown.enabled = S.ru[2] and true or false
-    S.mam1_crown.enabled = S.ru[3] and true or false
-    S.mam2_crown.enabled = S.ru[3] and true or false
+    -- Sync Rex Mode (crown) & Diamond (tiara) unlock headgear
+    sync_headgear(S.bronto_crown, 0)
+    sync_headgear(S.ovi_crown, 1)
+    sync_headgear(S.spino_crown, 2)
+    sync_headgear(S.mam1_crown, 3)
+    sync_headgear(S.mam2_crown, 3)
 
     -- Bronto preview animation
     if S.yidx == 1 and S.idxs[1] == 0 and S.idxs[0] == 0 then
