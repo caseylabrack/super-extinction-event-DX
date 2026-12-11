@@ -1,14 +1,9 @@
 --introductory sfx and flashing couple seconds, like DB
---letter G has too much detail
---oviraptor needs to run a little faster in menu animation
+--menu input buffering
 --tweak the rexgoals difficulty
 --volume slider?
 --2 player cinematics
 --test html export?
---conf file
-----roids tune
-----trex tune
-----player tune
 
 ideas:
 --diamond mode?
@@ -17,3 +12,9 @@ ideas:
 ----game continues indefinitelty until your next death
 ----music is paused. maybe some kind of heart beat plays (tempo primo part from same song?)
 ----then gameover animation continues as normal
+--conf file
+----roids tune
+----trex tune
+----player tune
+--Steam leaderboards?
+----friends only

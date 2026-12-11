@@ -126,6 +126,17 @@ local function on_glow_change(changed_key)
     end
 end
 
+local SETTINGS_FILE = "settings.cfg"
+
+local function save_fullscreen_pref(fs)
+    pcall(love.filesystem.write, SETTINGS_FILE, "fullscreen=" .. (fs and "true" or "false") .. "\n")
+end
+
+local function toggle_fullscreen()
+    love.window.setFullscreen(not love.window.getFullscreen())
+    save_fullscreen_pref(love.window.getFullscreen())
+end
+
 local function build_menu_entries()
     local entries = {}
     entries[#entries + 1] = {
@@ -157,7 +168,7 @@ local function build_menu_entries()
     entries[#entries + 1] = {
         label = love.window.getFullscreen() and "windowed" or "fullscreen",
         action = function()
-            love.window.setFullscreen(not love.window.getFullscreen())
+            toggle_fullscreen()
         end,
     }
     entries[#entries + 1] = {
@@ -256,7 +267,7 @@ function love.keypressed(key, scancode, isrepeat)
             end
         end
         if key == "f11" or (key == "return" and (love.keyboard.isDown("lalt") or love.keyboard.isDown("ralt"))) then
-            love.window.setFullscreen(not love.window.getFullscreen())
+            toggle_fullscreen()
             return
         end
         if key == "m" and (love.keyboard.isDown("lctrl") or love.keyboard.isDown("rctrl")) then

@@ -12,6 +12,15 @@ function love.conf(t)
     t.window.vsync = 1
     t.window.msaa = 4
 
+    -- Restore saved fullscreen/windowed preference before window creation
+    local ok, contents = pcall(function()
+        love.filesystem.setIdentity(t.identity)
+        return love.filesystem.read("settings.cfg")
+    end)
+    if ok and type(contents) == "string" and contents:match("fullscreen%s*=%s*true") then
+        t.window.fullscreen = true
+    end
+
     t.modules.audio = true
     t.modules.data = true
     t.modules.event = true

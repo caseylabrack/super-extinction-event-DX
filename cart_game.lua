@@ -440,7 +440,7 @@ function Cart.init(host_api)
     S = {}
     S.oldscores = {}
 
-    cartdata("caseylabrack_superdino")
+    cartdata("save")
     host.menuitem(1, "back to menu", function()
         host.load("main", "menu")
     end)
@@ -1000,8 +1000,8 @@ function Cart.update()
                 end
                 if rst == 0 then p.fr = 1; p.jaw.r = 0 end
                 if rst == 1 then p.fr = 3 + rframe; p.jaw.r = 0 end
-                if rst == 2 then p.fr = 2; p.jaw.r = 0.15 end
-                if rst == 3 then p.fr = 4 + rframe; p.jaw.r = 0.15 end
+                if rst == 2 then p.fr = 2; p.jaw.r = 0.2 end
+                if rst == 3 then p.fr = 4 + rframe; p.jaw.r = 0.2 end
 
                 -- Catch jumping fish
                 for fish in all(S.fs) do

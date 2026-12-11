@@ -54,12 +54,12 @@ local RAW_MAMS_RUN1          = split("-3.3,-3.4,-1.8,-4.4,1.1,-4.7,2.6,-5.8,4.8,
 local RAW_MAMS_RUN2          = split("-3.3,-3.4,-1.8,-4.4,1.1,-4.7,2.6,-5.8,4.8,-2.8,1.7,-2.7,2.4,-0.8,-0.2,-2.2,-2.8,-0.6,-2.7,-2.3,-6.4,-2.4")
 local RAW_GRUB1              = split("-3,0,-3,-2,0,-4,3,-2,3,0,0,-2")
 local RAW_GRUB2              = split("-3,0,-3,-2,0,-2,3,-2,3,0,0,0")
-local RAW_TIARA              = split("-3,-6.8,-5,-4.8,-1.1,0,-3.9,-1,-3.1,1.2,3,1.2,3.9,-1,1.1,0,5,-4.8,3,-6.8")
+local RAW_TIARA              = split("-1.2,-2.6,-2,-1.8,-0.5,0,-1.1,0,-3.8,-0.4,-3,-1.4,-3.5,-1.9,-5,-1.9,-5.5,-1.4,-4.1,1.6,4,1.6,5.5,-1.4,5,-1.9,3.5,-1.9,3,-1.4,3.8,-0.4,1.1,0,0.5,0,2,-1.8,1.2,-2.6")
 local RAW_CROWN              = split("-4,-4,-2,-2,0,-4,2,-2,4,-4,4,2,-4,2,-4,-4")
 
 local earth_poly = {}
-for i = 0, 15 do
-    local a = i / 16
+for i = 0, 23 do
+    local a = i / 24
     add(earth_poly, cos(a) * 29)
     add(earth_poly, sin(a) * 29)
 end
@@ -307,7 +307,7 @@ local function init_menu()
     S.egg = new_ent()
     S.ovi.frames = { RAW_OVI_IDLE, RAW_OVI_RUN1, RAW_OVI_RUN2 }
     S.egg.frames = { RAW_EGGPTS }
-    S.ovi.s = 0.5
+    S.ovi.s = 0.75
     S.ovi.x0 = 80
     S.ovi.rcr = 4
     S.egg.x0 = S.bwps[1] + 30
@@ -748,8 +748,8 @@ local function update_menu()
         end
         if rst == 0 then S.spino.fr = 1; S.spino.jaw.r = 0 end
         if rst == 1 then S.spino.fr = 3 + rframe; S.spino.jaw.r = 0 end
-        if rst == 2 then S.spino.fr = 2; S.spino.jaw.r = 0.15 end
-        if rst == 3 then S.spino.fr = 4 + rframe; S.spino.jaw.r = 0.15 end
+        if rst == 2 then S.spino.fr = 2; S.spino.jaw.r = 0.2 end
+        if rst == 3 then S.spino.fr = 4 + rframe; S.spino.jaw.r = 0.2 end
     end
 
     -- Mammals (2P) preview animation
@@ -1573,7 +1573,7 @@ local function update_intro()
 
     if #S.txts > 0 and not astat(57) then
         if not S.hitstart then
-            S.copytext[1] = cvstring("(c)mcmlxxxiv", 0, 32, 8, 1)
+            S.copytext[1] = cvstring("@mcmlxxxiv", 0, 32, 8, 1)
             S.hitstart = true
             S.ht_t = 0
         end
@@ -1698,7 +1698,7 @@ function Cart.init(host_api)
     host = host_api
     S = {}
 
-    cartdata("caseylabrack_superdino")
+    cartdata("save")
 
     host.menuitem(1, "unlock all", function()
         S.ru = { [0] = true, true, true, true }

@@ -112,8 +112,6 @@ function Cart.init(host_api)
         txts = {},
     }
 
-    cartdata("caseylabrack_superdino")
-
     local pts = S.points
     pts[0]  = vec3( 0.5,  1.0,  0)
     pts[1]  = vec3( 0.35, 1.0,  0.35)
