@@ -30,7 +30,15 @@ local rexgoals, diamgoals = Sh.rexgoals, Sh.diamgoals
 
 local EXT_PAL = split("129,130,14,132,133,134,135,136,137,138,139,140,141,142,143,0")
 
-local BRONTO, RAPTOR, SPINO, MAMMAL, NORMAL, REXMODE = 1, 2, 3, 4, 0, 1
+local DIAMOND_ROID_PACE_FRAMES = 300
+
+local CFG = {
+    BRONTO = 1, RAPTOR = 2, SPINO = 3, MAMMAL = 4,
+    NORMAL = 0, REXMODE = 1, DIAMONDMODE = 2,
+    DIAMOND_ROID_PACE_FRAMES = DIAMOND_ROID_PACE_FRAMES,
+}
+local BRONTO, RAPTOR, SPINO, MAMMAL, NORMAL, REXMODE, DIAMONDMODE =
+    CFG.BRONTO, CFG.RAPTOR, CFG.SPINO, CFG.MAMMAL, CFG.NORMAL, CFG.REXMODE, CFG.DIAMONDMODE
 local DEFAULT_CHALLENGE = BRONTO
 local DEFAULT_MODE = NORMAL
 
@@ -245,7 +253,6 @@ local function playerdied(id)
     if S.chal == MAMMAL then S.pstreaks[id] = 0 end
     local p = S.ps[id]
     p.enabled = false
-    S.pdeads[id].enabled = true
     p.dm, p.m, p.gr = 0, 37, true
     local px, py = gpos(p)
     local dinoparts = ent2lineparts(p)
@@ -270,7 +277,22 @@ local function playerdied(id)
         end
     end
 
-    S.ptarget = -24
+    if S.mode == DIAMONDMODE and S.suddendeath then
+        if not S.ending then
+            S.ending = true
+            S.pcur = 0
+            S.ptarget = 0
+            musicreset()
+            music(14)
+            for pdead in all(S.pdeads) do
+                pdead.enabled = false
+                pdead.t = 0
+            end
+        end
+    else
+        S.pdeads[id].enabled = true
+        S.ptarget = -24
+    end
 end
 
 local function reinit()
@@ -290,6 +312,9 @@ local function reinit()
     S.mvp_shown = false
     S.shake = 0
     S.gameover = false
+    S.suddendeath = false
+    S.sd_t = 0
+    S.ending = false
     S.lethalroids = false
     S.pcur = 0
     S.ptarget = 0
@@ -370,7 +395,7 @@ local function reinit()
     S.mode = tonum(params[2]) or DEFAULT_MODE
     S.oldhs = dget(S.chal + S.mode * 10)
 
-    if S.mode == REXMODE then
+    if S.mode == REXMODE or S.mode == DIAMONDMODE then
         S.crs[1].enabled = true
         S.crs[2].enabled = true
         S.lethalroids = true
@@ -461,24 +486,60 @@ function Cart.update()
 
     local note = astat(50)
     local patt = astat(54)
-    if patt >= 0 and note >= 0 then
-        S.g_t = (patt * 32 + note) / (15 * 32 - 16)
-        S.bo_t = (14 * 32) - (patt * 32 + note)
-    elseif S.t > 10 then
-        S.g_t = 1
-        S.bo_t = -16
+    local bo_prog = 0
+    if S.mode == CFG.DIAMONDMODE then
+        if S.ending then
+            bo_prog = 1
+            if patt == 14 and note >= 0 then
+                S.g_t = note / 16
+                S.bo_t = -note
+            elseif S.t > 10 then
+                S.g_t = 1
+                S.bo_t = -16
+            end
+        elseif S.suddendeath then
+            bo_prog = 1
+            S.g_t = 0
+            S.bo_t = 999
+        else
+            S.g_t = 0
+            S.bo_t = 999
+            if patt >= 14 or (patt < 0 and S.t > 10) then
+                S.suddendeath = true
+                bo_prog = 1
+                Audio.music(-1)
+            elseif patt >= 0 and note >= 0 then
+                bo_prog = (patt * 32 + note) / (14 * 32)
+            end
+        end
+    else
+        if patt >= 0 and note >= 0 then
+            S.g_t = (patt * 32 + note) / (15 * 32 - 16)
+            S.bo_t = (14 * 32) - (patt * 32 + note)
+        elseif S.t > 10 then
+            S.g_t = 1
+            S.bo_t = -16
+        end
+        bo_prog = S.g_t
     end
 
     S.t = S.t + 1
+    if S.suddendeath then
+        S.sd_t = S.sd_t + 1
+        if not S.gameover then
+            S.bo.enabled = S.ending or ((S.sd_t - 1) % 30 < 15)
+        end
+    end
     S.e.x, S.e.y = 0, 0
 
     -- Big One asteroid approach
-    local pct = 1 - mid(0, S.g_t, 1)
+    local pct = 1 - mid(0, bo_prog, 1)
     local startdist = 78
     local d = startdist * pct
     S.bo.x = cos(0.375) * d
     S.bo.y = sin(0.375) * d
 
+    -- Big one shaking on approach
     if S.bo_t < 0 then
         local spct = abs(S.bo_t) / 16
         spct = spct * spct * spct
@@ -496,7 +557,7 @@ function Cart.update()
         S.score = 0
         S.rscore = 0
         S.nscore = #S.scores
-        if S.chal == MAMMAL then
+        if S.chal == CFG.MAMMAL then
             S.ptotals = { 0, 0 }
             S.prscores = { 0, 0 }
             S.m_queue = {}
@@ -512,7 +573,7 @@ function Cart.update()
             for sc in all(S.scores) do
                 S.score = S.score + sc
             end
-            if S.chal == SPINO and S.ps[1].cf then
+            if S.chal == CFG.SPINO and S.ps[1].cf then
                 S.score = #S.ps[1].cf
             end
         end
@@ -556,11 +617,11 @@ function Cart.update()
         if S.e_t > 120 then
             if anykey() then
                 add(S.oldscores, S.score)
-                if S.mode == NORMAL and S.score >= rexgoals[S.chal] and S.oldhs < rexgoals[S.chal] then
+                if S.mode == CFG.NORMAL and S.score >= rexgoals[S.chal] and S.oldhs < rexgoals[S.chal] then
                     host.load("crown", tostring(S.chal))
                     return
                 end
-                if S.mode == REXMODE and S.score >= diamgoals[S.chal] and S.oldhs < diamgoals[S.chal] then
+                if S.mode == CFG.REXMODE and S.score >= diamgoals[S.chal] and S.oldhs < diamgoals[S.chal] then
                     host.load("diamond", tostring(S.chal))
                     return
                 end
@@ -582,7 +643,7 @@ function Cart.update()
     local p1 = S.ps[1]
 
     -- Megalodon sharks (Spinosaurus challenge)
-    if S.chal == SPINO and #S.sks == 0 then
+    if S.chal == CFG.SPINO and #S.sks == 0 then
         if rnd() > 0.98 then
             local shark = new_ent()
             shark.c = 7
@@ -660,7 +721,7 @@ function Cart.update()
     end
 
     -- Flying fish (Spinosaurus challenge)
-    if S.chal == SPINO then S.fs_t = S.fs_t + 1 end
+    if S.chal == CFG.SPINO then S.fs_t = S.fs_t + 1 end
     if S.fs_t > 30 then
         S.fs_t = -30 + rnd() * -100
         spawnfish()
@@ -877,7 +938,11 @@ function Cart.update()
     end
 
     -- Asteroids
-    if S.t % 10 == 0 then
+    local roid_pace = 10
+    if S.mode == CFG.DIAMONDMODE and S.suddendeath then
+        roid_pace = M.max(1, 10 - flr(S.sd_t / CFG.DIAMOND_ROID_PACE_FRAMES))
+    end
+    if S.t % roid_pace == 0 then
         local margin = 15 / 360
         local a = rnd()
         while (S.last_roid_angles[1] and abs(sad(a, S.last_roid_angles[1])) < margin)
@@ -969,7 +1034,7 @@ function Cart.update()
                 p.fr = (S.t % p.rcr < p.rcr / 2) and 2 or 3
             end
 
-            if S.chal == MAMMAL and p.gr then
+            if S.chal == CFG.MAMMAL and p.gr then
                 if p.state == "run" then
                     local a = atan2(p.x, p.y)
                     p.m = p.tm + sin(a * 10)
@@ -1076,10 +1141,10 @@ function Cart.update()
                     addchild(S.e, p)
                     pdead.enabled = false
                     pdead.t = 0
-                    if S.chal ~= MAMMAL or (S.ps[1].enabled and S.ps[2].enabled) then
+                    if S.chal ~= CFG.MAMMAL or (S.ps[1].enabled and S.ps[2].enabled) then
                         S.ptarget = 0
                     end
-                    if S.mode == REXMODE then S.crs[p.id].enabled = true end
+                    if S.mode == CFG.REXMODE or S.mode == CFG.DIAMONDMODE then S.crs[p.id].enabled = true end
                 end
             end
         end
@@ -1299,7 +1364,9 @@ function Cart.draw()
         S.gtxt[1] = cvstring("final score: ", -5, y - 42, 6, 2, false)
         S.gtxt[2] = cvstring(tostring(S.rscore), 35, y - 42, 6, 2, false)
 
-        local endline = max(S.score, max(S.oldhs, rexgoals[S.chal]))
+        local endline = (S.mode == CFG.DIAMONDMODE)
+            and max(1, max(S.score, S.oldhs))
+            or max(S.score, max(S.oldhs, rexgoals[S.chal]))
 
         local rpct = mid(0, S.e_t / 30, 1)
         local rad = 128 - 65 * rpct
@@ -1430,27 +1497,29 @@ function Cart.draw()
                 end
             end
 
-            local goals = (S.mode == NORMAL) and rexgoals or diamgoals
-            local goalpct = goals[S.chal] / endline
-            local goalx = -34 + 68 * goalpct
-            local goalcr = translate(S.mode == NORMAL and crownpts or diampts, -goalx, y + 8)
-            local gcol = 6
-            if S.score >= goals[S.chal] then
-                if S.e_t % 6 == 0 then gcol = 9 end
-                local msg = (S.mode == NORMAL) and "beat the rex score!" or "beat the diamond score!"
-                if S.oldhs < goals[S.chal] then
-                    msg = (S.mode == NORMAL) and "unlocked rex mode!" or "beat the diamond score!"
+            if S.mode ~= CFG.DIAMONDMODE then
+                local goals = (S.mode == CFG.NORMAL) and rexgoals or diamgoals
+                local goalpct = goals[S.chal] / endline
+                local goalx = -34 + 68 * goalpct
+                local goalcr = translate(S.mode == CFG.NORMAL and crownpts or diampts, -goalx, y + 8)
+                local gcol = 6
+                if S.score >= goals[S.chal] then
+                    if S.e_t % 6 == 0 then gcol = 9 end
+                    local msg = (S.mode == CFG.NORMAL) and "beat the rex score!" or "beat the diamond score!"
+                    if S.oldhs < goals[S.chal] then
+                        msg = (S.mode == CFG.NORMAL) and "unlocked rex mode!" or "beat the diamond score!"
+                    end
+                    if S.e_t == 90 then
+                        add(S.gtxt, cvstring(msg, 0, y + 8, gcol, 1, true))
+                    end
                 end
-                if S.e_t == 90 then
-                    add(S.gtxt, cvstring(msg, 0, y + 8, gcol, 1, true))
-                end
-            end
 
-            renderpoly(goalcr, gcol)
-            -- Downward vector caret above the bar pointing at the goal
-            color(gcol)
-            line(goalx - 1.5, y - 4.5, goalx, y - 3)
-            line(goalx + 1.5, y - 4.5)
+                renderpoly(goalcr, gcol)
+                -- Downward vector caret above the bar pointing at the goal
+                color(gcol)
+                line(goalx - 1.5, y - 4.5, goalx, y - 3)
+                line(goalx + 1.5, y - 4.5)
+            end
 
             if S.e_t == 120 then
                 add(S.gtxt, cvstring("arrow keys to play again", 0, 28, 2, 1))

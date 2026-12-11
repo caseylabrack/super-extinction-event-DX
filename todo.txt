@@ -1,3 +1,4 @@
+--button press in pause creates button press in menu screen 
 --introductory sfx and flashing couple seconds, like DB
 --menu input buffering
 --tweak the rexgoals difficulty

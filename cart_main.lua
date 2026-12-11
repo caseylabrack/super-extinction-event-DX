@@ -252,6 +252,54 @@ end
 -- Menu init / update / draw
 -- =========================================================================
 
+local function cur_dino_idx()
+    return (S.idxs[0] == 1) and 3 or S.idxs[1]
+end
+
+local function build_mode_buttons(dino)
+    local has_rex  = S.ru[dino] and true or false
+    local has_diam = S.du[dino] and true or false
+    local list = {
+        { id = "hatchling", l1 = "hatchling", l2 = "mode",  desc = "eat up before the big one", frame_c = 2,  locked = false },
+        { id = "rex",       l1 = "rex",       l2 = "mode",  desc = "all asteroids are deadly",  frame_c = 2,  locked = not has_rex },
+    }
+    if has_diam then
+        add(list, { id = "diamond", l1 = "diamond", l2 = "mode", desc = "survive sudden death", frame_c = 2, locked = false })
+    end
+    if has_rex then
+        add(list, { id = "rex_scene", l1 = "rex win", l2 = "scene", desc = "replay rex cutscene", frame_c = 13, locked = false })
+    end
+    if has_diam then
+        add(list, { id = "diam_scene", l1 = "diamond win", l2 = "scene", desc = "replay diamond cutscene", frame_c = 13, locked = false })
+    end
+    return list
+end
+
+local function sync_mode_row()
+    local dino = cur_dino_idx()
+    local key = dino .. ":" .. tostring(S.ru[dino] and true or false) .. ":" .. tostring(S.du[dino] and true or false)
+    if key == S.mode_row_key then return end
+    S.mode_row_key = key
+
+    S.mode_btns = build_mode_buttons(dino)
+    S.mframes = frame_row(49, 32, 44, S.bwps[2], #S.mode_btns)
+    S.dbtext = {}
+    S.ditext = {}
+    for i, b in ipairs(S.mode_btns) do
+        local x = S.bwps[2] * (i - 1)
+        S.mframes[i].c = b.frame_c
+        S.mframes[i].enabled = true
+        add(S.dbtext, cvstring(b.l1, x, 12, 13, 1))
+        add(S.dbtext, cvstring(b.l2, x, 18, 13, 1))
+        add(S.ditext, cvstring(b.desc, x, 38, 13, 1))
+    end
+    if S.idxs[2] >= #S.mode_btns then
+        S.idxs[2] = #S.mode_btns - 1
+        S.pidxs[2] = S.idxs[2]
+        S.xoffs[2] = S.bwps[2] * S.idxs[2]
+    end
+end
+
 local function init_menu()
     S.ddz = 32
     S.dst = 128
@@ -436,20 +484,6 @@ local function init_menu()
     add(S.p1text, cvstring("one player", 0, -64, 13, 1))
     add(S.p1text, cvstring("two players", S.bwps[2], -64, 13, 1))
 
-    add(S.dbtext, cvstring("hatchling", 0, 12, 13, 1))
-    add(S.dbtext, cvstring("mode", 0, 18, 13, 1))
-    add(S.dbtext, cvstring("rex", S.bwps[2], 12, 13, 1))
-    add(S.dbtext, cvstring("mode", S.bwps[2], 18, 13, 1))
-    add(S.dbtext, cvstring("rex win", S.bwps[2] * 2, 12, 13, 1))
-    add(S.dbtext, cvstring("scene", S.bwps[2] * 2, 18, 13, 1))
-    add(S.dbtext, cvstring("diamond win", S.bwps[2] * 3, 12, 13, 1))
-    add(S.dbtext, cvstring("scene", S.bwps[2] * 3, 18, 13, 1))
-
-    add(S.ditext, cvstring("eat up before the big one", 0, 38, 13, 1))
-    add(S.ditext, cvstring("all asteroids are deadly", S.bwps[2], 38, 13, 1))
-    add(S.ditext, cvstring("replay rex cutscene", S.bwps[2] * 2, 38, 13, 1))
-    add(S.ditext, cvstring("replay diamond cutscene", S.bwps[2] * 3, 38, 13, 1))
-
     S.okplay = cvstring("press x", 0, 48, 13, 1)
     S.lockedrex = cvstring("locked! beat rex score", 0, 48, 8, 1)
     S.pressx[1] = S.okplay
@@ -466,9 +500,8 @@ local function init_menu()
 
     S.pframes = frame_row(49, 16, -62, S.bwps[2], 2)
     S.dframes = frame_row(64, 64, -32, S.bwps[1], 3)
-    S.mframes = frame_row(49, 32, 44, S.bwps[2], 4)
-    S.mframes[3].c = 13
-    S.mframes[4].c = 13
+    S.mode_row_key = nil
+    sync_mode_row()
 
     S.introd = 30
     for a in all(S.anims) do
@@ -503,12 +536,13 @@ local function update_menu()
         end
     end
 
-    -- Sync Rex Mode (crown) & Diamond (tiara) unlock headgear
+    -- Sync Rex Mode (crown) & Diamond (tiara) unlock headgear & mode row
     sync_headgear(S.bronto_crown, 0)
     sync_headgear(S.ovi_crown, 1)
     sync_headgear(S.spino_crown, 2)
     sync_headgear(S.mam1_crown, 3)
     sync_headgear(S.mam2_crown, 3)
+    sync_mode_row()
 
     -- Bronto preview animation
     if S.yidx == 1 and S.idxs[1] == 0 and S.idxs[0] == 0 then
@@ -959,8 +993,7 @@ local function update_menu()
     if btnp(RIGHT) and not S.moving and S.t > S.introd then
         local lastxidx = (S.yidx == 1) and 2 or 1
         if S.yidx == 2 then
-            if S.ru[S.idxs[1]] then lastxidx = 2 end
-            if S.du[S.idxs[1]] then lastxidx = 3 end
+            lastxidx = #S.mode_btns - 1
         end
         if S.idxs[S.yidx] < lastxidx then
             S.moving = true
@@ -1044,35 +1077,38 @@ local function update_menu()
         if dino == 2 and not S.ru[1] then S.dlock[1] = S.lockedspin end
     end
 
-    -- Rexmode locked text
+    -- Mode locked text
     if S.yidx == 2 and not S.moving then
-        local dinosel = S.idxs[1]
-        local diffsel = S.idxs[2]
-        if diffsel == 0 then
-            S.pressx[1] = S.okplay
-        else
-            S.pressx[1] = S.ru[dinosel] and S.okplay or S.lockedrex
-        end
+        local cur = S.mode_btns[S.idxs[2] + 1]
+        S.pressx[1] = (cur and cur.locked) and S.lockedrex or S.okplay
     end
 
     if btnp(BTN_X) and not S.moving and S.t > S.introd then
         resetphis()
         if S.yidx == 2 then
-            local dino = (S.idxs[0] == 1) and 4 or (S.idxs[1] + 1)
-            local mode = S.idxs[2]
-            if mode == 2 then
-                host.load("crown", tostring(dino))
-                return
-            end
-            if mode == 3 then
-                host.load("diamond", tostring(dino))
-                return
-            end
-            if mode == 0 or S.ru[dino - 1] then
-                host.load("super-extinction-event", dino .. "," .. mode)
-                return
-            else
-                sfx(17)
+            local dino = cur_dino_idx() + 1
+            local cur = S.mode_btns[S.idxs[2] + 1]
+            if cur then
+                if cur.id == "rex_scene" then
+                    host.load("crown", tostring(dino))
+                    return
+                elseif cur.id == "diam_scene" then
+                    host.load("diamond", tostring(dino))
+                    return
+                elseif cur.id == "hatchling" then
+                    host.load("super-extinction-event", dino .. ",0")
+                    return
+                elseif cur.id == "rex" then
+                    if not cur.locked then
+                        host.load("super-extinction-event", dino .. ",1")
+                        return
+                    else
+                        sfx(17)
+                    end
+                elseif cur.id == "diamond" then
+                    host.load("super-extinction-event", dino .. ",2")
+                    return
+                end
             end
         end
 
@@ -1110,22 +1146,12 @@ local function update_menu()
         end
     end
 
-    do
-        local dino = S.idxs[1]
-        S.dbtext[1].enabled, S.dbtext[2].enabled, S.dbtext[3].enabled, S.dbtext[4].enabled = true, true, true, true
-        S.mframes[3].enabled = S.ru[dino]
-        S.dbtext[5].enabled = S.ru[dino]
-        S.dbtext[6].enabled = S.ru[dino]
-        S.mframes[4].enabled = S.du[dino]
-        S.dbtext[7].enabled = S.du[dino]
-        S.dbtext[8].enabled = S.du[dino]
-    end
-
     -- Two player forces dino index 0 (Mammals)
     if S.idxs[0] == 1 then
         S.idxs[1] = 0
         S.xoffs[1] = 0
     end
+    sync_mode_row()
 
     for a in all(S.anims) do
         a.x = a.x0 - S.xoffs[1]
