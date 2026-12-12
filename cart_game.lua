@@ -28,7 +28,7 @@ local translate, rotate, gpos, gposr, addchild, renderpoly, render_ent, ent2line
     Sh.translate, Sh.rotate, Sh.gpos, Sh.gposr, Sh.addchild, Sh.renderpoly, Sh.render_ent, Sh.ent2lineparts
 local rexgoals, diamgoals = Sh.rexgoals, Sh.diamgoals
 
-local EXT_PAL = split("129,130,14,132,133,134,135,136,137,138,139,140,141,142,143,0")
+local EXT_PAL = split("7,130,14,132,133,134,135,136,137,138,139,140,141,142,143,0")
 
 local DIAMOND_ROID_PACE_FRAMES = 300
 
@@ -85,6 +85,7 @@ local pteropts1  = split("-9.49,2.5,-1.18,-2.28,-0.49,-8.5,3.91,-0.48,5.51,-1.5,
 local pteropts2  = split("-10.49,1.5,-2.18,-3.28,2.91,-1.48,4.51,-2.5,3.51,-5.5,6.51,-4.5,8.51,-2.5,11.51,-0.5,6.51,-0.5,4.9,0.66,2.51,0.5,6.51,3.5,4.51,3.5,1.02,8.36,-1.44,3.97,-0.59,2.03,-2.62,-0.25,-3.49,0.5,-5.53,0.14,-10.49,1.5")
 local eggpts     = split("1.51,2.5,2.51,1.5,2.51,-1.5,0.51,-3.5,-1.49,-1.5,-1.49,1.5,-0.49,2.5,1.51,2.5")
 local crownpts   = split("-4,-4,-2,-2,0,-4,2,-2,4,-4,4,2,-4,2,-4,-4")
+local tiarapts   = split("-1.2,-2.6,-2,-1.8,-0.5,0,-1.1,0,-3.8,-0.4,-3,-1.4,-3.5,-1.9,-5,-1.9,-5.5,-1.4,-4.1,1.6,4,1.6,5.5,-1.4,5,-1.9,3.5,-1.9,3,-1.4,3.8,-0.4,1.1,0,0.5,0,2,-1.8,1.2,-2.6")
 local diampts    = split("-3,-5,-5,-3,0,2,5,-3,3,-5")
 
 local earth_poly = {}
@@ -283,7 +284,7 @@ local function playerdied(id)
             S.pcur = 0
             S.ptarget = 0
             musicreset()
-            music(14)
+            music(17)
             for pdead in all(S.pdeads) do
                 pdead.enabled = false
                 pdead.t = 0
@@ -382,7 +383,7 @@ local function reinit()
     for i = 1, 2 do
         local crown = {
             x = 0, y = 0, r = 0, enabled = false,
-            fr = 1, frames = { crownpts }, c = 7,
+            fr = 1, frames = { crownpts, tiarapts }, c = 7,
         }
         addchild(S.ps[i], crown)
         crown.y = -24
@@ -399,6 +400,12 @@ local function reinit()
         S.crs[1].enabled = true
         S.crs[2].enabled = true
         S.lethalroids = true
+        if S.mode == DIAMONDMODE then
+            S.crs[1].fr = 2
+            S.crs[1].c = 1
+            S.crs[2].fr = 2
+            S.crs[2].c = 1
+        end
     end
 
     if S.chal == BRONTO then
@@ -490,7 +497,7 @@ function Cart.update()
     if S.mode == CFG.DIAMONDMODE then
         if S.ending then
             bo_prog = 1
-            if patt == 14 and note >= 0 then
+            if patt == 17 and note >= 0 then
                 S.g_t = note / 16
                 S.bo_t = -note
             elseif S.t > 10 then
@@ -507,7 +514,7 @@ function Cart.update()
             if patt >= 14 or (patt < 0 and S.t > 10) then
                 S.suddendeath = true
                 bo_prog = 1
-                Audio.music(-1)
+                Audio.music(15)
             elseif patt >= 0 and note >= 0 then
                 bo_prog = (patt * 32 + note) / (14 * 32)
             end
@@ -527,7 +534,7 @@ function Cart.update()
     if S.suddendeath then
         S.sd_t = S.sd_t + 1
         if not S.gameover then
-            S.bo.enabled = S.ending or ((S.sd_t - 1) % 30 < 15)
+            S.bo.enabled = S.ending or ((S.sd_t - 1) % 10 < 5)
         end
     end
     S.e.x, S.e.y = 0, 0
@@ -711,7 +718,11 @@ function Cart.update()
             local pa = atan2(x, y)
             local diff = sad(pa, s.r + 0.25)
             if s.t < 26 and diff < 0.06 and diff > 0 and p1.enabled then
-                drop_fish(pa, diff)
+                if not S.suddendeath then 
+                    drop_fish(pa, diff) 
+                else
+                    S.ps[1].cf = {}
+                end
                 playerdied(p1.id)
             end
             if s.t == 90 then
@@ -985,7 +996,11 @@ function Cart.update()
                     p.dm = mid(0, p.dm + 6 * kpct, 6)
                 end
                 if abs(diff) < 0.04 and p.id == 1 then
-                    drop_fish(pa, diff)
+                    if not S.suddendeath then 
+                        drop_fish(pa, diff) 
+                    else
+                        S.ps[1].cf = {}
+                    end
                 end
                 if S.lethalroids and abs(diff) < 0.04 and p.enabled then
                     playerdied(p.id)
@@ -1335,9 +1350,14 @@ function Cart.draw()
 
     render_ent(S.bo)
     if S.bo.enabled ~= false then
-        cprint("the", S.bo.x, S.bo.y - 8.5, S.bo.c)
-        cprint("big", S.bo.x, S.bo.y - 2.5, S.bo.c)
-        cprint("one", S.bo.x, S.bo.y + 3.5, S.bo.c)
+        if S.suddendeath then
+            cprint("sudden", S.bo.x, S.bo.y - 8.5 + 5, S.bo.c)            
+            cprint("death!", S.bo.x, S.bo.y - 2.5 + 5, S.bo.c)            
+        else  
+            cprint("the", S.bo.x, S.bo.y - 8.5, S.bo.c)
+            cprint("big", S.bo.x, S.bo.y - 2.5, S.bo.c)
+            cprint("one", S.bo.x, S.bo.y + 3.5, S.bo.c)
+        end
     end
 
     -- Particles
@@ -1365,7 +1385,8 @@ function Cart.draw()
         S.gtxt[2] = cvstring(tostring(S.rscore), 35, y - 42, 6, 2, false)
 
         local endline = (S.mode == CFG.DIAMONDMODE)
-            and max(1, max(S.score, S.oldhs))
+            -- and max(1, max(S.score, S.oldhs))
+            and max(10, max(S.score, S.oldhs))
             or max(S.score, max(S.oldhs, rexgoals[S.chal]))
 
         local rpct = mid(0, S.e_t / 30, 1)

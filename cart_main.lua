@@ -264,7 +264,7 @@ local function build_mode_buttons(dino)
         { id = "rex",       l1 = "rex",       l2 = "mode",  desc = "all asteroids are deadly",  frame_c = 2,  locked = not has_rex },
     }
     if has_diam then
-        add(list, { id = "diamond", l1 = "diamond", l2 = "mode", desc = "survive sudden death", frame_c = 2, locked = false })
+        add(list, { id = "diamond", l1 = "diamond", l2 = "mode", desc = "score extra in sudden death", frame_c = 2, locked = false })
     end
     if has_rex then
         add(list, { id = "rex_scene", l1 = "rex win", l2 = "scene", desc = "replay rex cutscene", frame_c = 13, locked = false })
@@ -516,8 +516,7 @@ local function sync_headgear(ent, idx)
     local has_rex  = S.ru[idx] and true or false
     ent.enabled = has_diam or has_rex
     ent.fr = has_diam and 2 or 1
-    -- ent.c = has_diam and 6 or 7
-    ent.c = has_diam and rnd({ 1, 1, 1, 1, 1, 1, }) or 7
+    ent.c = has_diam and 1 or 7
 end
 
 local function update_menu()

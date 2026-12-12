@@ -1,10 +1,12 @@
 --button press in pause creates button press in menu screen 
+--on fullscreen, hide mouse
 --introductory sfx and flashing couple seconds, like DB
 --menu input buffering
 --tweak the rexgoals difficulty
 --volume slider?
 --2 player cinematics
 --test html export?
+--try swapping order of "super" and "event" in title animation
 
 ideas:
 --diamond mode?
