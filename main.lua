@@ -132,9 +132,17 @@ local function save_fullscreen_pref(fs)
     pcall(love.filesystem.write, SETTINGS_FILE, "fullscreen=" .. (fs and "true" or "false") .. "\n")
 end
 
+local function sync_mouse_visibility()
+    if not love.mouse then return end
+    local show = (not love.window.getFullscreen()) or (GlowUI and GlowUI.isOpen()) or false
+    love.mouse.setVisible(show)
+end
+
 local function toggle_fullscreen()
     love.window.setFullscreen(not love.window.getFullscreen())
-    save_fullscreen_pref(love.window.getFullscreen())
+    local fs = love.window.getFullscreen()
+    save_fullscreen_pref(fs)
+    sync_mouse_visibility()
 end
 
 local function build_menu_entries()
@@ -221,12 +229,14 @@ end
 function love.load()
     love.graphics.setDefaultFilter("nearest", "nearest")
     love.keyboard.setKeyRepeat(true)
+    sync_mouse_visibility()
     Gfx.init()
     Audio.init()
     load_cart("main", "")
 end
 
 function love.resize(w, h)
+    sync_mouse_visibility()
     Gfx.resize(w, h)
     if PerfHUD then
         PerfHUD.setContext(active_cart_name, select(4, Gfx.getViewport()))
@@ -241,6 +251,7 @@ function love.keypressed(key, scancode, isrepeat)
             if key == "f1" or key == "`" then
                 local now_open = GlowUI.toggle()
                 if not now_open then Input.clear() end
+                sync_mouse_visibility()
                 return
             end
             if key == "f2" then
@@ -286,6 +297,7 @@ function love.keypressed(key, scancode, isrepeat)
         if key == "escape" and not isrepeat then
             GlowUI.setOpen(false)
             Input.clear()
+            sync_mouse_visibility()
             return
         end
         if GlowUI.keypressed(key, on_glow_change) then

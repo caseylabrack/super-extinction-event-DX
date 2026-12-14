@@ -1,12 +1,9 @@
---button press in pause creates button press in menu screen 
---on fullscreen, hide mouse
 --introductory sfx and flashing couple seconds, like DB
---menu input buffering
+--bring stars into main gameplay. make line segments that spin and lengthen/shorten
 --tweak the rexgoals difficulty
 --volume slider?
 --2 player cinematics
 --test html export?
---try swapping order of "super" and "event" in title animation
 
 ideas:
 --diamond mode?
@@ -21,3 +18,4 @@ ideas:
 ----player tune
 --Steam leaderboards?
 ----friends only
+--try swapping order of "super" and "event" in title animation

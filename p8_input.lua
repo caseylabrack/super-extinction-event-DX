@@ -31,6 +31,7 @@ local key_map = {
 
 local held = { [0] = { [0]=0, 0, 0, 0, 0, 0 }, [1] = { [0]=0, 0, 0, 0, 0, 0 } }
 local down = { [0] = { [0]=false, false, false, false, false, false }, [1] = { [0]=false, false, false, false, false, false } }
+local suppressed = { [0] = { [0]=false, false, false, false, false, false }, [1] = { [0]=false, false, false, false, false, false } }
 
 -- PICO-8 30fps default btnp repeat: delay 15 frames, interval 4 frames. 255 disables repeat.
 local repeat_delay = 15
@@ -85,11 +86,19 @@ function Input.update()
     for p = 0, 1 do
         for b = 0, 5 do
             local is_down = poll_button(p, b)
-            down[p][b] = is_down
-            if is_down then
-                held[p][b] = held[p][b] + 1
-            else
+            if suppressed[p][b] then
+                if not is_down then
+                    suppressed[p][b] = false
+                end
+                down[p][b] = false
                 held[p][b] = 0
+            else
+                down[p][b] = is_down
+                if is_down then
+                    held[p][b] = held[p][b] + 1
+                else
+                    held[p][b] = 0
+                end
             end
         end
     end
@@ -100,6 +109,7 @@ function Input.clear()
         for b = 0, 5 do
             down[p][b] = false
             held[p][b] = 0
+            suppressed[p][b] = poll_button(p, b)
         end
     end
 end

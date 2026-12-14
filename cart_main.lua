@@ -317,6 +317,7 @@ local function init_menu()
     S.moving = false
     S.start_t = 0
     S.yoff = -148
+    S.input_buf = {}
 
     S.t = 0
     S.dx = 0
@@ -988,9 +989,23 @@ local function update_menu()
         end
     end
 
+    -- Buffer navigation inputs so presses during transitions aren't dropped
+    if S.t > S.introd then
+        if btnp(RIGHT) and #S.input_buf < 4 then add(S.input_buf, RIGHT) end
+        if btnp(LEFT)  and #S.input_buf < 4 then add(S.input_buf, LEFT)  end
+        if btnp(DOWN)  and #S.input_buf < 4 then add(S.input_buf, DOWN)  end
+        if btnp(UP)    and #S.input_buf < 4 then add(S.input_buf, UP)    end
+        if btnp(BTN_X) and #S.input_buf < 4 then add(S.input_buf, BTN_X) end
+    end
+
+    local nav_cmd = nil
+    if not S.moving and S.t > S.introd and #S.input_buf > 0 then
+        nav_cmd = M.deli(S.input_buf, 1)
+    end
+
     -- Navigation buttons
-    if btnp(RIGHT) and not S.moving and S.t > S.introd then
-        local lastxidx = (S.yidx == 1) and 2 or 1
+    if nav_cmd == RIGHT then
+        local lastxidx = (S.yidx == 1) and ((S.idxs[0] == 1) and 0 or 2) or 1
         if S.yidx == 2 then
             lastxidx = #S.mode_btns - 1
         end
@@ -1003,6 +1018,7 @@ local function update_menu()
             sfx(16)
         else
             sfx(17)
+            S.input_buf = {}
         end
         if S.yidx == 0 or S.yidx == 1 then
             S.idxs[2] = 0
@@ -1010,9 +1026,7 @@ local function update_menu()
             S.xoffs[2] = 0
         end
         resetphis()
-    end
-
-    if btnp(LEFT) and not S.moving and S.t > S.introd then
+    elseif nav_cmd == LEFT then
         if S.idxs[S.yidx] > 0 then
             S.moving = true
             S.movetype = "x"
@@ -1022,6 +1036,7 @@ local function update_menu()
             sfx(16)
         else
             sfx(17)
+            S.input_buf = {}
         end
         if S.yidx == 0 or S.yidx == 1 then
             S.idxs[2] = 0
@@ -1029,9 +1044,7 @@ local function update_menu()
             S.xoffs[2] = 0
         end
         resetphis()
-    end
-
-    if btnp(DOWN) and not S.moving and S.t > S.introd then
+    elseif nav_cmd == DOWN then
         if S.yidx < 2 then
             local locked = false
             if S.yidx == 1 then
@@ -1047,14 +1060,14 @@ local function update_menu()
                 sfx(16)
             else
                 sfx(17)
+                S.input_buf = {}
             end
         else
             sfx(17)
+            S.input_buf = {}
         end
         resetphis()
-    end
-
-    if btnp(UP) and not S.moving and S.t > S.introd then
+    elseif nav_cmd == UP then
         if S.yidx > 0 then
             S.moving = true
             S.movetype = "y"
@@ -1064,6 +1077,7 @@ local function update_menu()
             sfx(16)
         else
             sfx(17)
+            S.input_buf = {}
         end
         resetphis()
     end
@@ -1082,7 +1096,7 @@ local function update_menu()
         S.pressx[1] = (cur and cur.locked) and S.lockedrex or S.okplay
     end
 
-    if btnp(BTN_X) and not S.moving and S.t > S.introd then
+    if nav_cmd == BTN_X then
         resetphis()
         if S.yidx == 2 then
             local dino = cur_dino_idx() + 1
@@ -1103,6 +1117,7 @@ local function update_menu()
                         return
                     else
                         sfx(17)
+                        S.input_buf = {}
                     end
                 elseif cur.id == "diamond" then
                     host.load("super-extinction-event", dino .. ",2")
@@ -1124,6 +1139,7 @@ local function update_menu()
             sfx(16)
         elseif S.yidx == 1 and locked then
             sfx(17)
+            S.input_buf = {}
         end
     end
 
