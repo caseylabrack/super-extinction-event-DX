@@ -460,6 +460,16 @@ local function reinit()
     S.pdeads[1].frames[1] = S.ps[1].frames[1]
     S.pdeads[2].frames[1] = S.ps[2].frames[1]
 
+    S.stars = {}
+    local phi2 = 1.324717957244746;
+    local a1 = 1 / phi2;
+    local a2 = 1 / (phi2 * phi2)
+    local z = rnd()
+    for i=0,25 do
+        -- add(S.stars, {x = rnd() * 128, y = rnd() * 128, a = rnd() / 10, dr = rnd() > .5 and -1 or 1, phi = flr(rnd() * -360)})
+        add(S.stars, {x = ((.5 + z + i * a1) % 1) * 128, y = ((.5 + z + i * a2) % 1) * 128, a = rnd() / 10, dr = rnd() > .5 and -1 or 1, t = flr(rnd() * -360)})
+    end
+
     music(0)
 end
 
@@ -482,6 +492,30 @@ function Cart.init(host_api)
 end
 
 function Cart.update()
+
+    S.t = S.t + 1
+
+    for s in all(S.stars) do
+        s.t = s.t + 1
+        local d = 0
+        if s.t > 0 then
+            if s.t >= 10 then
+                s.t = -360 + flr(rnd()*20)
+            else
+                d = (s.t / 10) * 1.25
+                s.a = (s.a + .05 * s.dr) % 1
+            end     
+        end
+        s.x0 = s.x - cos(s.a) * d
+        s.y0 = s.y - sin(s.a) * d
+        s.x1 = s.x + cos(s.a) * d
+        s.y1 = s.y + sin(s.a) * d
+    end
+
+    -- if S.t < 30 then return end
+
+    -- if S.t == 30 then music(0) end
+
     -- Dynamic pitch shift
     if S.pcur ~= S.ptarget then
         S.pcur = S.pcur + sgn(S.ptarget - S.pcur)
@@ -530,7 +564,6 @@ function Cart.update()
         bo_prog = S.g_t
     end
 
-    S.t = S.t + 1
     if S.suddendeath then
         S.sd_t = S.sd_t + 1
         if not S.gameover then
@@ -1294,6 +1327,11 @@ end
 
 function Cart.draw()
     cls()
+
+    for s in all(S.stars) do
+        line(s.x0, s.y0, s.x1, s.y1, 7)
+    end
+
     camera(-64, -64)
 
     if S.shake > 0 then

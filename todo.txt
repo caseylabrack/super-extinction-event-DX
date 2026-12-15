@@ -1,5 +1,8 @@
 --introductory sfx and flashing couple seconds, like DB
 --bring stars into main gameplay. make line segments that spin and lengthen/shorten
+----use a lattice for samping
+--clamp min splosion size
+----tiny explosions lingering forever
 --tweak the rexgoals difficulty
 --volume slider?
 --2 player cinematics
