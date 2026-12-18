@@ -1,6 +1,4 @@
---introductory sfx and flashing couple seconds, like DB
---bring stars into main gameplay. make line segments that spin and lengthen/shorten
-----use a lattice for samping
+--try out crown/diamond stars as yellow like main game
 --clamp min splosion size
 ----tiny explosions lingering forever
 --tweak the rexgoals difficulty
@@ -9,12 +7,6 @@
 --test html export?
 
 ideas:
---diamond mode?
-----when the big arrives, it doesn't hit 
-----enter sudden death mode
-----game continues indefinitelty until your next death
-----music is paused. maybe some kind of heart beat plays (tempo primo part from same song?)
-----then gameover animation continues as normal
 --conf file
 ----roids tune
 ----trex tune

@@ -189,12 +189,12 @@ local function spawnptero()
     local a = rnd()
     p.x, p.y = cos(a) * 55, sin(a) * 55
     p.enabled = true
-    p.r = 0.75
+    p.r = a + 0.75
     p.state = "fly"
     p.t = 0
     p.f_t = rndr(60, 180)
-    p.sa = 0
-    p.ea = rnd()
+    p.sa = a
+    p.ea = a + rndr(0.5, 1.5)
     p.c = 7
     p.fr = 1
     p.frames = { pteropts1, pteropts2 }
@@ -334,7 +334,7 @@ local function reinit()
     S.fs_t = 0
     S.parts = {}
     S.bo = {
-        x = -64, y = -64, r = 0, c = 6, enabled = true,
+        x = cos(0.375) * 78, y = sin(0.375) * 78, r = 0, c = 6, enabled = true,
         fr = 1, frames = { bigonepts },
     }
     S.eggs = {}
@@ -466,11 +466,11 @@ local function reinit()
     local a2 = 1 / (phi2 * phi2)
     local z = rnd()
     for i=0,25 do
-        -- add(S.stars, {x = rnd() * 128, y = rnd() * 128, a = rnd() / 10, dr = rnd() > .5 and -1 or 1, phi = flr(rnd() * -360)})
         add(S.stars, {x = ((.5 + z + i * a1) % 1) * 128, y = ((.5 + z + i * a2) % 1) * 128, a = rnd() / 10, dr = rnd() > .5 and -1 or 1, t = flr(rnd() * -360)})
     end
 
-    music(0)
+    sfx(34)
+    -- music(0)
 end
 
 -- =========================================================================
@@ -512,9 +512,9 @@ function Cart.update()
         s.y1 = s.y + sin(s.a) * d
     end
 
-    -- if S.t < 30 then return end
+    if S.t < 30 then return end
 
-    -- if S.t == 30 then music(0) end
+    if S.t == 30 then music(0) end
 
     -- Dynamic pitch shift
     if S.pcur ~= S.ptarget then
@@ -1345,7 +1345,9 @@ function Cart.draw()
     for tree in all(S.trees) do render_ent(tree) end
     for v in all(S.vs) do render_ent(v) end
     for egg in all(S.eggs) do render_ent(egg) end
-    for cr in all(S.crs) do render_ent(cr) end
+    if S.t >= 30 then
+        for cr in all(S.crs) do render_ent(cr) end
+    end
     for s in all(S.sks) do render_ent(s) end
     for gb in all(S.gbs) do render_ent(gb) end
 
@@ -1358,15 +1360,20 @@ function Cart.draw()
 
     -- Players & blinking respawn ghosts
     for p in all(S.ps) do
-        if p.enabled then
+        if p.enabled and S.t >= 30 then
             render_ent(p)
         else
             local pdead = S.pdeads[p.id]
-            if pdead.enabled and pdead.t > 60 and S.t % 12 < 6 then
+            local intro_blink = p.enabled and S.t < 30
+            if (intro_blink or (pdead.enabled and pdead.t > 60)) and S.t % 12 < 6 then
+                local was_enabled = pdead.enabled
+                pdead.enabled = true
                 render_ent(pdead)
-                if S.chal == MAMMAL then
+                pdead.enabled = was_enabled
+                if S.chal == CFG.MAMMAL or intro_blink then
                     local pda = atan2(pdead.x, pdead.y)
-                    cprint("p" .. p.id, cos(pda) * 44, sin(pda) * 44 - 2.5, pdead.c)
+                    local lr = (S.chal == CFG.MAMMAL) and 44 or ((S.chal == CFG.BRONTO) and 56 or 49)
+                    cprint("p" .. p.id, cos(pda) * lr, sin(pda) * lr - 2.5, pdead.c)
                 end
             end
         end
